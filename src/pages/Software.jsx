@@ -41,7 +41,7 @@ const Software = () => {
         'ngspice installation (auto-detected)',
         'OpenGL 3.0 compatible graphics'
       ],
-      downloadUrl: 'https://algosciencelab.vercel.app/Resources/Software/AnalogStudio-Setup-1.0.0.exe',
+      downloadUrl: 'https://github.com/AlgoscienceLab/website/releases/download/version_1.0.0/AnalogStudio-Setup-1.0.0.exe',
       color: '#d4af37'
     },
     {
@@ -72,7 +72,7 @@ const Software = () => {
         '500 MB available disk space',
         'Compatible with RTL simulators'
       ],
-      downloadUrl: 'https://algosciencelab.vercel.app/Resources/Software/AWaveViewer_Professional_Setup.exe',
+      downloadUrl: 'https://github.com/AlgoscienceLab/website/releases/download/version_1.0.0/AWaveViewer_Professional_Setup.exe',
       color: '#ffd700'
     }
   ];
