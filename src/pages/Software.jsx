@@ -41,7 +41,7 @@ const Software = () => {
         'ngspice installation (auto-detected)',
         'OpenGL 3.0 compatible graphics'
       ],
-      downloadUrl: '/Resources/Software/AnalogStudio_Setup.exe',
+      downloadUrl: '/Resources/Software/AnalogStudio-Setup-1.0.0.exe',
       color: '#d4af37'
     },
     {
@@ -154,12 +154,13 @@ const Software = () => {
                 <p className="product-tagline">{currentProduct.tagline}</p>
               </div>
               <div className="product-actions">
-                <button 
-                  className="btn-gold download-btn" 
-                  onClick={() => handleDownload(currentProduct.downloadUrl, `${currentProduct.name}_Setup.exe`)}
+                <a 
+                  href={currentProduct.downloadUrl}
+                  download
+                  className="btn-gold download-btn"
                 >
                   <FaDownload /> Download ({currentProduct.size})
-                </button>
+                </a>
               </div>
             </div>
 
