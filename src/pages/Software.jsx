@@ -88,6 +88,7 @@ const Software = () => {
   const [transactionId, setTransactionId] = useState('');
   const [transactionError, setTransactionError] = useState('');
   const PAYMENT_CONTACT_DISPLAY = '+01813548996'; // shown in first popup
+  const PAYMENT_AMOUNT = '100 BDT';
   const CONNECT_APP_NUMBER = '+8801859492439'; // number to connect the pass
   const PASSCODE = '52043123';
 
@@ -214,7 +215,7 @@ const Software = () => {
                     className="btn-gold download-btn"
                     onClick={() => startPaymentFlow(currentProduct)}
                   >
-                    <FaDownload /> Download ({currentProduct.size})
+                    <FaDownload /> Buy ({PAYMENT_AMOUNT})
                   </button>
                 ) : (
                   <a 
@@ -363,7 +364,7 @@ const Software = () => {
               <button className="modal-close" onClick={() => setShowPaymentModal(false)}>×</button>
             </div>
             <div className="modal-body">
-              <p className="modal-note">Send payment to <span className="phone-number">{PAYMENT_CONTACT_DISPLAY}</span></p>
+              <p className="modal-note">Send payment of <strong>{PAYMENT_AMOUNT}</strong> to <span className="phone-number">{PAYMENT_CONTACT_DISPLAY}</span></p>
               <p className="modal-small">After you send the payment, enter the transaction ID below and press <strong>Verify Transaction</strong> to continue.</p>
               <label className="modal-label">Transaction ID</label>
               <input
