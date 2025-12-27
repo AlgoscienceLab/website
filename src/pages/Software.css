@@ -420,6 +420,59 @@
   to { transform: rotate(360deg); }
 }
 
+/* Modal styles */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 20px;
+}
+
+.modal {
+  background: #0e0e0e;
+  border: 1px solid rgba(255,255,255,0.04);
+  width: 100%;
+  max-width: 520px;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 40px 120px rgba(0,0,0,0.6);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+
+.modal-header h3 { font-size: 18px; display: flex; gap: 10px; align-items: center; }
+
+.modal-close { background: transparent; border: none; color: rgba(255,255,255,0.7); font-size: 22px; cursor: pointer; }
+
+.modal-body { padding: 20px; color: rgba(255,255,255,0.9); }
+.modal-note { font-size: 16px; margin-bottom: 8px; }
+.phone-number { color: var(--gold); font-weight: 700; margin-left: 8px; }
+.modal-small { color: rgba(255,255,255,0.65); margin-bottom: 18px; }
+.modal-actions { display:flex; gap: 12px; justify-content: flex-end; margin-top: 18px; }
+
+.modal-input { width:100%; padding:10px 12px; background: rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; color: #fff; margin-top:8px; }
+.modal-label { display:block; margin-top:10px; font-size:13px; color: rgba(255,255,255,0.7); }
+.modal-error { color: #ff6b6b; margin-top:8px; }
+.modal-tip { margin-top: 14px; color: rgba(255,255,255,0.6); font-size: 13px; }
+
+.spin-icon { margin-right: 8px; transform: translateY(0); }
+.spin-icon, .big-spinner { animation: spin 1s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg);} to { transform: rotate(360deg);} }
+
+.processing .modal { max-width: 320px; text-align:center; }
+.processing-body { padding: 40px; }
+.big-spinner { font-size: 36px; color: var(--gold); margin-bottom: 12px; }
+
 /* Documentation Section */
 .documentation-section {
   padding: 60px 0;
@@ -496,6 +549,10 @@
   .software-title {
     font-size: 36px;
   }
+
+
+
+}
 
   .software-subtitle {
     font-size: 16px;

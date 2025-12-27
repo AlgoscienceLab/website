@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FaDownload, FaWindows, FaInfoCircle, FaCog, FaMicrochip, FaPlay, FaChevronLeft, FaChevronRight, FaStar, FaCheckCircle, FaRocket, FaLayerGroup } from 'react-icons/fa';
+import { FaDownload, FaWindows, FaInfoCircle, FaCog, FaMicrochip, FaPlay, FaChevronLeft, FaChevronRight, FaStar, FaCheckCircle, FaRocket, FaLayerGroup, FaPhone, FaSpinner, FaLock } from 'react-icons/fa';
 import './Software.css';
 
 const Software = () => {
@@ -79,11 +79,66 @@ const Software = () => {
 
   const currentProduct = softwareProducts[activeProduct];
 
+  // Modal and verification state for payment/passcode flow
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showProcessing, setShowProcessing] = useState(false);
+  const [showPassModal, setShowPassModal] = useState(false);
+  const [passInput, setPassInput] = useState('');
+  const [passError, setPassError] = useState('');
+  const [transactionId, setTransactionId] = useState('');
+  const [transactionError, setTransactionError] = useState('');
+  const PAYMENT_CONTACT_DISPLAY = '+01813548996'; // shown in first popup
+  const CONNECT_APP_NUMBER = '+8801859492439'; // number to connect the pass
+  const PASSCODE = '52043123';
+
   const handleDownload = (url, filename) => {
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
     link.click();
+  };
+
+  // Start the custom payment/pass flow for protected downloads
+  const startPaymentFlow = (product) => {
+    // Only protect AnalogStudio in this flow
+    if (product && product.name === 'AnalogStudio') {
+      setPassInput('');
+      setPassError('');
+      setTransactionId('');
+      setTransactionError('');
+      setShowPaymentModal(true);
+    } else if (product && product.downloadUrl) {
+      handleDownload(product.downloadUrl, `${product.name}.exe`);
+    }
+  };
+
+  const handleTransition = () => {
+    // Validate that a transaction ID was provided
+    if (!transactionId || transactionId.trim() === '') {
+      setTransactionError('Please enter the transaction ID you received after payment.');
+      return;
+    }
+    setTransactionError('');
+    setShowProcessing(true);
+    // simulate processing/transition for 2 seconds
+    setTimeout(() => {
+      setShowProcessing(false);
+      setShowPaymentModal(false);
+      setShowPassModal(true);
+    }, 2000);
+  }; 
+
+  const verifyPassAndDownload = (product) => {
+    if (passInput === PASSCODE) {
+      setPassError('');
+      setShowPassModal(false);
+      // perform the download
+      if (product && product.downloadUrl) {
+        handleDownload(product.downloadUrl, `${product.name}.exe`);
+      }
+    } else {
+      setPassError('Incorrect passcode. Please try again.');
+    }
   };
 
   const nextProduct = () => {
@@ -154,13 +209,22 @@ const Software = () => {
                 <p className="product-tagline">{currentProduct.tagline}</p>
               </div>
               <div className="product-actions">
-                <a 
-                  href={currentProduct.downloadUrl}
-                  download
-                  className="btn-gold download-btn"
-                >
-                  <FaDownload /> Download ({currentProduct.size})
-                </a>
+                {currentProduct.name === 'AnalogStudio' ? (
+                  <button
+                    className="btn-gold download-btn"
+                    onClick={() => startPaymentFlow(currentProduct)}
+                  >
+                    <FaDownload /> Download ({currentProduct.size})
+                  </button>
+                ) : (
+                  <a 
+                    href={currentProduct.downloadUrl}
+                    download
+                    className="btn-gold download-btn"
+                  >
+                    <FaDownload /> Download ({currentProduct.size})
+                  </a>
+                )}
               </div>
             </div>
 
@@ -289,6 +353,73 @@ const Software = () => {
           </div>
         </div>
       </section>
+
+      {/* Payment / Passcode Modals */}
+      {showPaymentModal && (
+        <div className="modal-backdrop" onClick={() => setShowPaymentModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3><FaPhone /> bKash Payment</h3>
+              <button className="modal-close" onClick={() => setShowPaymentModal(false)}>×</button>
+            </div>
+            <div className="modal-body">
+              <p className="modal-note">Send payment to <span className="phone-number">{PAYMENT_CONTACT_DISPLAY}</span></p>
+              <p className="modal-small">After you send the payment, enter the transaction ID below and press <strong>Verify Transaction</strong> to continue.</p>
+              <label className="modal-label">Transaction ID</label>
+              <input
+                type="text"
+                className="modal-input"
+                value={transactionId}
+                onChange={(e) => setTransactionId(e.target.value)}
+                placeholder="e.g. TXN123456789"
+              />
+              {transactionError && <div className="modal-error">{transactionError}</div>}
+              <div className="modal-actions">
+                <button className="btn-outline-gold" onClick={() => setShowPaymentModal(false)}>Cancel</button>
+                <button className="btn-gold" onClick={handleTransition}><FaSpinner className="spin-icon" /> Verify Transaction</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showProcessing && (
+        <div className="modal-backdrop processing" onClick={() => {}}>
+          <div className="modal processing-modal">
+            <div className="modal-body processing-body">
+              <FaSpinner className="big-spinner" />
+              <p>Processing… please wait</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPassModal && (
+        <div className="modal-backdrop" onClick={() => setShowPassModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3><FaLock /> Enter Passcode</h3>
+              <button className="modal-close" onClick={() => setShowPassModal(false)}>×</button>
+            </div>
+            <div className="modal-body">
+              <p>Please connect via WhatsApp to <strong>{CONNECT_APP_NUMBER}</strong> to request pass activation.</p>
+              <label className="modal-label">Passcode</label>
+              <input
+                type="password"
+                className="modal-input"
+                value={passInput}
+                onChange={(e) => setPassInput(e.target.value)}
+                placeholder="Enter passcode"
+              />
+              {passError && <div className="modal-error">{passError}</div>}
+              <div className="modal-actions">
+                <button className="btn-outline-gold" onClick={() => setShowPassModal(false)}>Cancel</button>
+                <button className="btn-gold" onClick={() => verifyPassAndDownload(currentProduct)}>Verify & Download</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
