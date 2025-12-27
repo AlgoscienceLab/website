@@ -16,7 +16,21 @@ const Software = () => {
       tagline: 'Professional Schematic Editor',
       version: '1.0.0',
       size: '115 MB',
-      image: '/Resources/images/image1.png',
+      // primary image (kept for backward compatibility)
+      image: '/Resources/analogstudioimage/capture_251210_124322.png',
+      // gallery screenshots (visible in the Software page gallery)
+      screenshots: [
+        '/Resources/analogstudioimage/capture_251210_123933.png',
+        '/Resources/analogstudioimage/capture_251210_124027.png',
+        '/Resources/analogstudioimage/capture_251210_124055.png',
+        '/Resources/analogstudioimage/capture_251210_124108.png',
+        '/Resources/analogstudioimage/capture_251210_124152.png',
+        '/Resources/analogstudioimage/capture_251210_124217.png',
+        '/Resources/analogstudioimage/capture_251210_124245.png',
+        '/Resources/analogstudioimage/capture_251210_124301.png',
+        '/Resources/analogstudioimage/capture_251210_124322.png',
+        '/Resources/analogstudioimage/capture_251210_124230.png'
+      ],
       description: 'Professional-grade analog and mixed-signal schematic capture tool with integrated SPICE simulation. Design, simulate, and verify analog circuits with an intuitive interface powered by ngspice.',
       highlights: [
         'Intuitive schematic capture',
@@ -78,6 +92,23 @@ const Software = () => {
   ];
 
   const currentProduct = softwareProducts[activeProduct];
+
+  // gallery state for product screenshots
+  const [selectedScreenshot, setSelectedScreenshot] = useState(0);
+
+  useEffect(() => {
+    setSelectedScreenshot(0);
+  }, [activeProduct]);
+
+  const nextScreenshot = () => {
+    const ss = currentProduct.screenshots || [currentProduct.image];
+    setSelectedScreenshot((prev) => (prev + 1) % ss.length);
+  };
+
+  const prevScreenshot = () => {
+    const ss = currentProduct.screenshots || [currentProduct.image];
+    setSelectedScreenshot((prev) => (prev - 1 + ss.length) % ss.length);
+  };
 
   // Modal and verification state for payment/passcode flow
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -236,15 +267,21 @@ const Software = () => {
                 <div className="screenshot-container">
                   <div className="screenshot-glow"></div>
                   <div className="screenshot-frame">
+                    <button className="arrow-btn prev" onClick={(e) => { e.stopPropagation(); prevScreenshot(); }} aria-label="Previous screenshot">‹</button>
                     <img 
-                      src={currentProduct.image}
+                      src={(currentProduct.screenshots && currentProduct.screenshots[selectedScreenshot]) || currentProduct.image}
                       alt={`${currentProduct.name} Screenshot`}
                       className="product-screenshot"
+                      onClick={() => {
+                        const url = (currentProduct.screenshots && currentProduct.screenshots[selectedScreenshot]) || currentProduct.image;
+                        window.open(url, '_blank');
+                      }}
                       onError={(e) => {
                         e.target.style.display = 'none';
                         e.target.nextSibling.style.display = 'flex';
                       }}
                     />
+                    <button className="arrow-btn next" onClick={(e) => { e.stopPropagation(); nextScreenshot(); }} aria-label="Next screenshot">›</button>
                     <div className="screenshot-placeholder" style={{ display: 'none' }}>
                       <FaCog className="placeholder-icon rotating" />
                       <span>{currentProduct.name}</span>
@@ -253,6 +290,15 @@ const Software = () => {
                       <FaPlay className="play-icon" />
                     </div>
                   </div>
+                  {(currentProduct.screenshots && currentProduct.screenshots.length > 0) && (
+                    <div className="screenshot-thumbs">
+                      {(currentProduct.screenshots || [currentProduct.image]).map((src, idx) => (
+                        <button key={src} className={`thumb ${selectedScreenshot === idx ? 'active' : ''}`} onClick={() => setSelectedScreenshot(idx)}>
+                          <img src={src} alt={`thumb-${idx}`} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="screenshot-corners">
                     <span className="corner corner-tl"></span>
                     <span className="corner corner-tr"></span>
