@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FaDownload, FaWindows, FaInfoCircle, FaCog, FaMicrochip, FaPlay, FaChevronLeft, FaChevronRight, FaStar, FaCheckCircle, FaRocket, FaLayerGroup, FaPhone, FaSpinner, FaLock } from 'react-icons/fa';
+import { FaDownload, FaWindows, FaInfoCircle, FaCog, FaMicrochip, FaPlay, FaChevronLeft, FaChevronRight, FaStar, FaCheckCircle, FaRocket, FaLayerGroup, FaPhone, FaSpinner, FaLock, FaApple, FaLinux } from 'react-icons/fa';
 import './Software.css';
 
 const Software = () => {
@@ -14,7 +14,7 @@ const Software = () => {
       id: 1,
       name: 'AnalogStudio',
       tagline: 'Professional Schematic Editor',
-      version: '1.0.0',
+      version: '2.0.0',
       size: '115 MB',
       // primary image (kept for backward compatibility)
       image: '/Resources/analogstudioimage/capture_251210_124322.png',
@@ -54,6 +54,29 @@ const Software = () => {
         '1 GB available disk space',
         'ngspice installation (auto-detected)',
         'OpenGL 3.0 compatible graphics'
+      ],
+      downloads: [
+        {
+          platform: 'Windows',
+          icon: 'FaWindows',
+          url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/AnalogStudio-Setup-2.0.0.exe',
+          fileSize: '120 MB',
+          fileName: 'AnalogStudio-Setup-2.0.0.exe'
+        },
+        {
+          platform: 'macOS',
+          icon: 'FaApple',
+          url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/AnalogStudio-2.0.0.dmg',
+          fileSize: '115 MB',
+          fileName: 'AnalogStudio-2.0.0.dmg'
+        },
+        {
+          platform: 'Linux',
+          icon: 'FaLinux',
+          url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/analogstudiopro_2.0.0_amd64.deb',
+          fileSize: '110 MB',
+          fileName: 'analogstudiopro_2.0.0_amd64.deb'
+        }
       ],
       downloadUrl: 'https://github.com/AlgoscienceLab/website/releases/download/version_1.0.0/AnalogStudio-Setup-1.0.0.exe',
       color: '#d4af37'
@@ -232,32 +255,63 @@ const Software = () => {
           <div className="product-display glass fade-in-up">
             {/* Product Header */}
             <div className="product-header">
-              <div className="product-title-section">
-                <div className="product-badge">
-                  <FaWindows /> Windows Application
-                  <span className="version-badge">v{currentProduct.version}</span>
+              {currentProduct.downloads ? (
+                <div className="download-card-centered">
+                  <h2 className="product-name-centered">{currentProduct.name}</h2>
+                  <p className="product-tagline-centered">{currentProduct.tagline}</p>
+                  <div className="download-divider"></div>
+                  <h3 className="download-title-centered">DOWNLOAD FOR:</h3>
+                  <div className="platform-downloads-centered">
+                    {currentProduct.downloads.map((download, index) => (
+                      <a
+                        key={index}
+                        href={download.url}
+                        download={download.fileName}
+                        className="platform-download-btn-centered"
+                        title={`Download for ${download.platform}`}
+                      >
+                        {download.icon === 'FaWindows' && <FaWindows className="platform-icon" />}
+                        {download.icon === 'FaApple' && <FaApple className="platform-icon" />}
+                        {download.icon === 'FaLinux' && <FaLinux className="platform-icon" />}
+                        <div className="platform-info-centered">
+                          <span className="platform-name-centered">{download.platform}</span>
+                          <span className="platform-size-centered">{download.fileSize}</span>
+                        </div>
+                        <FaDownload className="download-icon-centered" />
+                      </a>
+                    ))}
+                  </div>
                 </div>
-                <h2 className="product-name">{currentProduct.name}</h2>
-                <p className="product-tagline">{currentProduct.tagline}</p>
-              </div>
-              <div className="product-actions">
-                {currentProduct.name === 'AnalogStudio' ? (
-                  <button
-                    className="btn-gold download-btn"
-                    onClick={() => startPaymentFlow(currentProduct)}
-                  >
-                    <FaDownload /> Buy ({PAYMENT_AMOUNT})
-                  </button>
-                ) : (
-                  <a 
-                    href={currentProduct.downloadUrl}
-                    download
-                    className="btn-gold download-btn"
-                  >
-                    <FaDownload /> Download ({currentProduct.size})
-                  </a>
-                )}
-              </div>
+              ) : (
+                <>
+                  <div className="product-title-section">
+                    <div className="product-badge">
+                      <FaWindows /> Windows Application
+                      <span className="version-badge">v{currentProduct.version}</span>
+                    </div>
+                    <h2 className="product-name">{currentProduct.name}</h2>
+                    <p className="product-tagline">{currentProduct.tagline}</p>
+                  </div>
+                  <div className="product-actions">
+                    {currentProduct.name === 'AnalogStudio' ? (
+                      <button
+                        className="btn-gold download-btn"
+                        onClick={() => startPaymentFlow(currentProduct)}
+                      >
+                        <FaDownload /> Buy ({PAYMENT_AMOUNT})
+                      </button>
+                    ) : (
+                      <a 
+                        href={currentProduct.downloadUrl}
+                        download
+                        className="btn-gold download-btn"
+                      >
+                        <FaDownload /> Download ({currentProduct.size})
+                      </a>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Product Content Grid */}
