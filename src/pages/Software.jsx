@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FaDownload, FaWindows, FaInfoCircle, FaCog, FaMicrochip, FaPlay, FaChevronLeft, FaChevronRight, FaStar, FaCheckCircle, FaRocket, FaLayerGroup, FaPhone, FaSpinner, FaLock, FaApple, FaLinux } from 'react-icons/fa';
+import { FaDownload, FaWindows, FaInfoCircle, FaCog, FaMicrochip, FaPlay, FaChevronLeft, FaChevronRight, FaStar, FaCheckCircle, FaRocket, FaLayerGroup, FaPhone, FaSpinner, FaLock, FaApple, FaLinux, FaGlobe } from 'react-icons/fa';
 import './Software.css';
 
 const Software = () => {
@@ -56,6 +56,13 @@ const Software = () => {
         'OpenGL 3.0 compatible graphics'
       ],
       downloads: [
+        {
+          platform: 'Web',
+          icon: 'FaGlobe',
+          url: 'https://analogstudio.vercel.app/',
+          fileSize: 'Online',
+          fileName: 'Web Version'
+        },
         {
           platform: 'Windows',
           icon: 'FaWindows',
@@ -266,10 +273,13 @@ const Software = () => {
                       <a
                         key={index}
                         href={download.url}
-                        download={download.fileName}
+                        download={download.platform !== 'Web' ? download.fileName : undefined}
+                        target={download.platform === 'Web' ? '_blank' : undefined}
+                        rel={download.platform === 'Web' ? 'noopener noreferrer' : undefined}
                         className="platform-download-btn-centered"
-                        title={`Download for ${download.platform}`}
+                        title={`${download.platform === 'Web' ? 'Open' : 'Download for'} ${download.platform}`}
                       >
+                        {download.icon === 'FaGlobe' && <FaGlobe className="platform-icon" />}
                         {download.icon === 'FaWindows' && <FaWindows className="platform-icon" />}
                         {download.icon === 'FaApple' && <FaApple className="platform-icon" />}
                         {download.icon === 'FaLinux' && <FaLinux className="platform-icon" />}
