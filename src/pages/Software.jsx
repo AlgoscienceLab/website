@@ -78,6 +78,13 @@ const Software = () => {
           fileName: 'AnalogStudio-2.0.0.dmg'
         },
         {
+          platform: 'macOS (Universal)',
+          icon: 'FaApple',
+          url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/AnalogStudio-2.0.0-universal.dmg',
+          fileSize: '115 MB',
+          fileName: 'AnalogStudio-2.0.0-universal.dmg'
+        },
+        {
           platform: 'Linux',
           icon: 'FaLinux',
           url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/analogstudiopro_2.0.0_amd64.deb',
