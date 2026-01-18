@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { FaMicrochip, FaRocket, FaUsers, FaAward, FaBullseye, FaEye, FaMemory, FaDrawPolygon, FaCube, FaProjectDiagram, FaChartLine, FaCog, FaCheckCircle, FaLightbulb, FaShieldAlt, FaClock, FaGraduationCap } from 'react-icons/fa';
+import { FaMicrochip, FaRocket, FaUsers, FaAward, FaBullseye, FaEye, FaMemory, FaDrawPolygon, FaCube, FaProjectDiagram, FaChartLine, FaCog, FaCheckCircle, FaLightbulb, FaShieldAlt, FaClock, FaGraduationCap, FaLinkedin, FaYoutube } from 'react-icons/fa';
 import './About.css';
 
 const About = () => {
@@ -185,6 +185,30 @@ const About = () => {
               semiconductor design. Our mission is to bridge the gap between concept and silicon, providing cost-effective, 
               high-quality design services for both analog and digital IC development.
             </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Founder Section */}
+      <section className="founder-section">
+        <div className="container">
+          <div className="founder-card glass fade-in-up">
+            <div className="founder-media">
+              <img src="/Resources/Founder/shahrear-shawon.jpg" alt="Shahrear Hossain Shawon" className="founder-image" />
+            </div>
+            <div className="founder-content">
+              <h3 className="section-subtitle">Founder &amp; CEO</h3>
+              <h2 className="founder-name">Shahrear Hossain Shawon</h2>
+              <p className="founder-description">
+                Shahrear Hossain Shawon is the Founder &amp; CEO of Algo Science Lab. He leads product vision, technical strategy, and
+                educational outreach through Algo Science Academy. With experience in semiconductor design, verification, and EDA tools,
+                he combines industry expertise with teaching to foster the next generation of IC designers.
+              </p>
+              <div className="founder-links">
+                <a href="https://www.linkedin.com/in/shahrearhossainshawon/" target="_blank" rel="noreferrer" className="btn-link"><FaLinkedin /> LinkedIn</a>
+                <a href="https://youtube.com/@algoscienceacademy?si=UBW4EBv32GD0dSRC" target="_blank" rel="noreferrer" className="btn-link"><FaYoutube /> YouTube</a>
+              </div>
+            </div>
           </div>
         </div>
       </section>
