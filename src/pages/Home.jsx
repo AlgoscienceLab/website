@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   FaRocket, FaLightbulb, FaCog, FaUsers, FaChartLine, FaCode, FaArrowRight,
@@ -114,7 +114,16 @@ const Home = () => {
 
       {/* Hero Section */}
       <section className="hero">
-        <div className="hero-bg"></div>
+        <div className="hero-bg" aria-hidden="true" data-video-poster="/Resources/preview/capture_251104_214240.png">
+          {/**
+           * Decorative YouTube background (muted autoplay, loop).
+           * - Respects prefers-reduced-motion and small-screen/mobile to avoid forced autoplay.
+           * - Uses a poster fallback from /Resources/preview/
+           */}
+          {typeof window !== 'undefined' && (
+            <VideoBackground />
+          )}
+        </div>
         <div className="container">
           <div className="hero-content fade-in-up">
             <div className="hero-badge glass">
@@ -300,5 +309,133 @@ const Home = () => {
     </div>
   );
 };
+
+
+/* ----------------------
+   Video background helper
+   ---------------------- */
+const YT_ID = '140DRUn7r1E';
+
+function VideoBackground() {
+  const [shouldLoad, setShouldLoad] = useState(false);
+  const wrapperRef = React.useRef(null);
+  const [visible, setVisible] = useState(true); // controls whether wrapper is shown
+
+  // -- Hook A: decide whether we should load the video (runs once)
+  useEffect(() => {
+    const isReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isLargeScreen = window.innerWidth >= 640;
+    if (!isReduced && isLargeScreen) setShouldLoad(true);
+
+    const onResize = () => {
+      if (!isReduced && window.innerWidth >= 640) setShouldLoad(true);
+    };
+
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, []);
+
+  // -- Hook B: compute & keep the wrapper height in sync (DECLARED UNCONDITIONALLY)
+  useEffect(() => {
+    if (!shouldLoad) return;
+    const el = wrapperRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const hero = document.querySelector('.hero');
+      const navbar = document.querySelector('.navbar');
+      if (!hero) return;
+
+      const heroRect = hero.getBoundingClientRect();
+      const headerH = navbar ? navbar.getBoundingClientRect().height : 0;
+      const desired = Math.max(heroRect.bottom, headerH + 80);
+      const maxH = Math.round(window.innerHeight * 1.5);
+      el.style.height = `${Math.min(Math.round(desired), maxH)}px`;
+      el.style.top = '0';
+      el.style.left = '0';
+      el.style.right = '0';
+    };
+
+    update();
+
+    let raf = null;
+    const onResize = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(update);
+    };
+    const onScroll = () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    const navbarEl = document.querySelector('.navbar');
+    let mo = null;
+    if (navbarEl && window.MutationObserver) {
+      mo = new MutationObserver(update);
+      mo.observe(navbarEl, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll);
+      if (mo) mo.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [shouldLoad]);
+
+  // -- Hook C: observe the hero's intersection to hide the video once user scrolls past it
+  useEffect(() => {
+    if (!shouldLoad) return; // don't observe if video isn't loaded
+
+    const heroEl = document.querySelector('.hero');
+    const wrapperEl = wrapperRef.current;
+    if (!heroEl || !wrapperEl || !('IntersectionObserver' in window)) return;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        const e = entries[0];
+        // visible if hero intersects the viewport by at least 5% — prevents flicker
+        const isVisible = e.isIntersecting && e.intersectionRatio > 0.05;
+        setVisible(isVisible);
+        wrapperEl.datasetVisible = isVisible ? 'true' : 'false';
+      },
+      { root: null, threshold: [0, 0.05, 0.25, 0.5, 1] }
+    );
+
+    io.observe(heroEl);
+    return () => io.disconnect();
+  }, [shouldLoad]);
+
+  // keep rendering minimal until shouldLoad is true
+  if (!shouldLoad) return null;
+
+  const src = `https://www.youtube.com/embed/${YT_ID}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&loop=1&playlist=${YT_ID}&iv_load_policy=3`;
+
+  return (
+    <div
+      ref={wrapperRef}
+      className="hero-video-wrapper"
+      aria-hidden="true"
+      data-visible={visible ? 'true' : 'false'}
+      style={{ height: '100vh' }}
+    >
+      <iframe
+        className="hero-video-iframe"
+        src={src}
+        title=""
+        tabIndex={-1}
+        loading="lazy"
+        allow="autoplay; fullscreen; picture-in-picture"
+      />
+    </div>
+  );
+}
 
 export default Home;

@@ -36,17 +36,76 @@
   z-index: 2;
 }
 
+/* hero background: video (when allowed) or decorative gradients/poster */
 .hero-bg {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   background: 
     radial-gradient(circle at 30% 50%, rgba(212, 175, 55, 0.1) 0%, transparent 50%),
     radial-gradient(circle at 70% 50%, rgba(212, 175, 55, 0.08) 0%, transparent 50%),
     radial-gradient(circle at 50% 80%, rgba(212, 175, 55, 0.06) 0%, transparent 50%);
   animation: pulse 8s ease-in-out infinite;
+  z-index: 0; /* sit behind content */
+  overflow: hidden;
+}
+
+/* wrapper for the hero/header-only fixed video (height is computed in JS) */
+.hero-video-wrapper {
+  position: fixed; /* fixed so it appears under the fixed header */
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--hero-video-height, 100vh); /* JS will set explicit height on the element */
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform, opacity, height;
+  transition: opacity 360ms cubic-bezier(.2,.9,.2,1), visibility 360ms;
+  opacity: 1;
+  visibility: visible;
+}
+
+.hero-video-wrapper[data-visible="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.hero-video-iframe {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  /* ensure the iframe always covers the wrapper area */
+  min-width: 100%;
+  min-height: 100%;
+  width: auto;
+  height: auto;
+  border: 0;
+  filter: contrast(1.02) saturate(1.05) brightness(0.85);
+  opacity: 0.98;
+  pointer-events: none;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* smooth navbar transition to avoid flashing when video appears/disappears */
+.navbar {
+  will-change: background, box-shadow, transform;
+  transition: background 240ms linear, box-shadow 240ms linear, transform 240ms ease;
+}
+
+/* keep particles and other decorative layers above the video */
+.particles-container { z-index: 2; }
+.hero { z-index: 3; }
+.hero-content { z-index: 4; }
+
+/* poster fallback (used when reduced-motion or on small screens) */
+.hero-bg[data-video-poster] {
+  background-image: url('/Resources/preview/capture_251104_214240.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 @keyframes pulse {
@@ -60,7 +119,36 @@
   margin: 0 auto;
   padding: 20px;
   position: relative;
-  z-index: 1;
+  z-index: 3; /* above video */
+}
+
+/* Respect reduced motion: never autoplay video, show poster */
+@media (prefers-reduced-motion: reduce) {
+  .hero-video-wrapper,
+  .hero-video-iframe {
+    display: none !important;
+  }
+
+  .hero-bg {
+    animation: none;
+    background-image: url('/Resources/preview/capture_251104_214240.png');
+    background-size: cover;
+    background-position: center;
+  }
+}
+
+/* Avoid loading video on small screens — keep poster visible */
+@media (max-width: 639px) {
+  .hero-video-wrapper,
+  .hero-video-iframe {
+    display: none !important;
+  }
+
+  .hero-bg {
+    background-image: url('/Resources/preview/capture_251104_214240.png');
+    background-size: cover;
+    background-position: center;
+  }
 }
 
 .hero-badge {
