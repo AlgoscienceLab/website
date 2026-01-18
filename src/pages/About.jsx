@@ -194,19 +194,40 @@ const About = () => {
         <div className="container">
           <div className="founder-card glass fade-in-up">
             <div className="founder-media">
-              <img src="/Resources/Founder/shahrear-shawon.jpg" alt="Shahrear Hossain Shawon" className="founder-image" />
+              <div className="founder-avatar">
+                <img src="/Resources/Founder/shahrear-shawon.jpg" alt="Shahrear Hossain Shawon" className="founder-image" />
+              </div>
+
+              <div className="founder-media-overlay">
+                <a href="https://www.linkedin.com/in/shahrearhossainshawon/" target="_blank" rel="noreferrer noopener" className="social-ico" aria-label="LinkedIn"><FaLinkedin /></a>
+                <a href="https://youtube.com/@algoscienceacademy?si=UBW4EBv32GD0dSRC" target="_blank" rel="noreferrer noopener" className="social-ico" aria-label="YouTube"><FaYoutube /></a>
+              </div>
             </div>
+
             <div className="founder-content">
-              <h3 className="section-subtitle">Founder &amp; CEO</h3>
-              <h2 className="founder-name">Shahrear Hossain Shawon</h2>
+              <div className="founder-head">
+                <h3 className="section-subtitle">Founder &amp; CEO</h3>
+                <h2 className="founder-name">Shahrear Hossain Shawon</h2>
+                <div className="founder-badges">
+                  <span className="badge">IC Design</span>
+                  <span className="badge">Educator</span>
+                  <span className="badge">EDA Specialist</span>
+                </div>
+              </div>
+
               <p className="founder-description">
-                Shahrear Hossain Shawon is the Founder &amp; CEO of Algo Science Lab. He leads product vision, technical strategy, and
-                educational outreach through Algo Science Academy. With experience in semiconductor design, verification, and EDA tools,
-                he combines industry expertise with teaching to foster the next generation of IC designers.
+                Leading Algo Science Lab, Shahrear combines deep semiconductor design experience with education through Algo Science Academy. He focuses on SoC architecture, verification, and building learning resources to grow IC engineering talent in Bangladesh and beyond.
               </p>
+
+              <ul className="founder-highlights">
+                <li>Semiconductor design &amp; verification</li>
+                <li>Founder of Algo Science Academy (YouTube)</li>
+                <li>Industry mentorship &amp; training</li>
+              </ul>
+
               <div className="founder-links">
-                <a href="https://www.linkedin.com/in/shahrearhossainshawon/" target="_blank" rel="noreferrer" className="btn-link"><FaLinkedin /> LinkedIn</a>
-                <a href="https://youtube.com/@algoscienceacademy?si=UBW4EBv32GD0dSRC" target="_blank" rel="noreferrer" className="btn-link"><FaYoutube /> YouTube</a>
+                <a href="https://youtube.com/@algoscienceacademy?si=UBW4EBv32GD0dSRC" target="_blank" rel="noreferrer noopener" className="btn-primary"><FaYoutube /> Watch Intro</a>
+                <a href="https://www.linkedin.com/in/shahrearhossainshawon/" target="_blank" rel="noreferrer noopener" className="btn-secondary"><FaLinkedin /> Connect</a>
               </div>
             </div>
           </div>
