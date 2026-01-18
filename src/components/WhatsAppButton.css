@@ -1,0 +1,52 @@
+.whatsapp-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  background: linear-gradient(180deg,#25d366 0%,#1ebe57 100%);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(37,211,102,0.18), 0 2px 6px rgba(0,0,0,0.12);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  z-index: 9999;
+  transition: transform .14s ease, box-shadow .14s ease, opacity .14s ease;
+  backdrop-filter: blur(4px);
+}
+
+.whatsapp-fab:focus,
+.whatsapp-fab:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 40px rgba(37,211,102,0.22), 0 6px 18px rgba(0,0,0,0.12);
+  outline: none;
+  opacity: 1;
+}
+
+.whatsapp-fab:active { transform: translateY(-1px); }
+
+.whatsapp-fab .wa-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 18px;
+}
+
+.whatsapp-fab .wa-text {
+  display: inline-block;
+  line-height: 1;
+}
+
+/* compact on small screens */
+@media (max-width: 420px) {
+  .whatsapp-fab { padding: 10px; gap: 8px; right: 12px; bottom: 16px; }
+  .whatsapp-fab .wa-text { display: none; }
+}
+
+/* reduce prominence when printing */
+@media print { .whatsapp-fab { display: none !important; } }
