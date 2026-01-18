@@ -141,8 +141,13 @@ function VideoPlayer() {
 
   useEffect(() => {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const connection = navigator.connection || {};
+    const saveData = connection.saveData;
+    const effectiveType = connection.effectiveType || '';
     const large = window.innerWidth >= 768;
-    if (!reduced && large) setShow(true);
+    // Allow video on mobile when the user is not on save-data or a very slow connection
+    const allowOnMobile = !saveData && effectiveType !== '2g';
+    if (!reduced && (large || allowOnMobile)) setShow(true);
   }, []);
 
   useEffect(() => {

@@ -83,9 +83,32 @@
   max-height: none;
 }
 
+/* On small screens show a scaled/trimmed video instead of hiding it completely.
+   We still respect JS checks (reduced-motion, save-data, 2g) before rendering. */
 @media (max-width: 767px) {
   .video-wrap {
-    display: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 70vh;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 0.45s ease;
+  }
+
+  .video-wrap iframe {
+    /* scale up slightly so important areas remain visible on narrow screens */
+    min-width: 120%;
+    min-height: 120%;
+    transform: translate(-50%, -50%) scale(1.05);
+    filter: brightness(0.48) contrast(1.05) saturate(1.05);
+  }
+
+  /* reduce visual weight on very small or low-density devices */
+  @media (max-width: 420px) {
+    .video-wrap { height: 60vh; }
+    .video-wrap iframe { min-width: 140%; min-height: 140%; }
   }
 }
 
