@@ -1,6 +1,10 @@
+/* ============================================
+   PYRAMID LOGO - Premium Brand Identity
+   ============================================ */
+
 .pyramid-container {
-  width: 50px;
-  height: 50px;
+  width: 42px;
+  height: 42px;
   position: relative;
   display: flex;
   align-items: center;
@@ -11,7 +15,27 @@
   width: 0;
   height: 0;
   border-style: solid;
-  border-width: 0 25px 43px 25px;
-  border-color: transparent transparent #d4af37 transparent;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+  border-width: 0 21px 36px 21px;
+  border-color: transparent transparent var(--gold-500, #d4af37) transparent;
+  filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.4));
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.pyramid-container:hover .pyramid-static {
+  filter: drop-shadow(0 0 20px rgba(212, 175, 55, 0.6));
+  transform: scale(1.05);
+}
+
+/* Gradient overlay effect */
+.pyramid-static::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: -7px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 7px 12px 7px;
+  border-color: transparent transparent rgba(255, 255, 255, 0.15) transparent;
 }
