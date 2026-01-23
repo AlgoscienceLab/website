@@ -66,9 +66,9 @@ const Software = () => {
         {
           platform: 'Windows',
           icon: 'FaWindows',
-          url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/AnalogStudio-Setup-2.0.0.exe',
-          fileSize: '120 MB',
-          fileName: 'AnalogStudio-Setup-2.0.0.exe'
+            url: 'https://apps.microsoft.com/detail/9pg75l35jlmn?ocid=webpdpshare',
+            fileSize: 'Microsoft Store',
+            fileName: 'AnalogStudio (Windows)'
         },
         {
           platform: 'macOS',
