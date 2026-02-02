@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FaDownload, FaWindows, FaInfoCircle, FaCog, FaMicrochip, FaPlay, FaChevronLeft, FaChevronRight, FaStar, FaCheckCircle, FaRocket, FaLayerGroup, FaPhone, FaSpinner, FaLock, FaApple, FaLinux, FaGlobe } from 'react-icons/fa';
+import { FaDownload, FaWindows, FaInfoCircle, FaCog, FaMicrochip, FaPlay, FaChevronLeft, FaChevronRight, FaStar, FaCheckCircle, FaRocket, FaLayerGroup, FaPhone, FaSpinner, FaLock, FaApple, FaLinux, FaGlobe, FaCalendarAlt, FaTag } from 'react-icons/fa';
 import './Software.css';
 
 const Software = () => {
@@ -14,7 +14,7 @@ const Software = () => {
       id: 1,
       name: 'AnalogStudio',
       tagline: 'Professional Schematic Editor',
-      version: '2.0.0',
+      version: '3.0.0',
       size: '115 MB',
       // primary image (kept for backward compatibility)
       image: '/Resources/analogstudioimage/capture_251210_124322.png',
@@ -55,41 +55,88 @@ const Software = () => {
         'ngspice installation (auto-detected)',
         'OpenGL 3.0 compatible graphics'
       ],
-      downloads: [
+      webVersion: {
+        platform: 'Web',
+        icon: 'FaGlobe',
+        url: 'https://analogstudio.vercel.app/',
+        fileSize: 'Online',
+        fileName: 'Try Online'
+      },
+      releases: [
         {
-          platform: 'Web',
-          icon: 'FaGlobe',
-          url: 'https://analogstudio.vercel.app/',
-          fileSize: 'Online',
-          fileName: 'Web Version'
+          version: '3.0.0',
+          date: 'February 2026',
+          isLatest: true,
+          changes: [
+            'Enhanced simulation engine',
+            'New component library',
+            'Performance improvements',
+            'Bug fixes and stability'
+          ],
+          downloads: [
+            {
+              platform: 'Windows',
+              icon: 'FaWindows',
+              url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/newversion3/AnalogStudio-Setup-3.0.0.exe',
+              fileSize: '120 MB',
+              fileName: 'AnalogStudio-Setup-3.0.0.exe'
+            },
+            {
+              platform: 'macOS',
+              icon: 'FaApple',
+              url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/newversion3/AnalogStudio-3.0.0.dmg',
+              fileSize: '115 MB',
+              fileName: 'AnalogStudio-3.0.0.dmg'
+            },
+            {
+              platform: 'Linux',
+              icon: 'FaLinux',
+              url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/newversion3/analogstudiopro_3.0.0_amd64.deb',
+              fileSize: '110 MB',
+              fileName: 'analogstudiopro_3.0.0_amd64.deb'
+            }
+          ]
         },
         {
-          platform: 'Windows',
-          icon: 'FaWindows',
-          url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/AnalogStudio-Setup-2.0.0.exe',
-          fileSize: '120 MB',
-          fileName: 'AnalogStudio-Setup-2.0.0.exe'
-        },
-        {
-          platform: 'macOS',
-          icon: 'FaApple',
-          url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/AnalogStudio-2.0.0.dmg',
-          fileSize: '115 MB',
-          fileName: 'AnalogStudio-2.0.0.dmg'
-        },
-        {
-          platform: 'macOS (Universal)',
-          icon: 'FaApple',
-          url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/AnalogStudio-2.0.0-universal.dmg',
-          fileSize: '115 MB',
-          fileName: 'AnalogStudio-2.0.0-universal.dmg'
-        },
-        {
-          platform: 'Linux',
-          icon: 'FaLinux',
-          url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/analogstudiopro_2.0.0_amd64.deb',
-          fileSize: '110 MB',
-          fileName: 'analogstudiopro_2.0.0_amd64.deb'
+          version: '2.0.0',
+          date: 'December 2025',
+          isLatest: false,
+          changes: [
+            'Initial stable release',
+            'SPICE simulation support',
+            'PDK component libraries',
+            'Cross-platform support'
+          ],
+          downloads: [
+            {
+              platform: 'Windows',
+              icon: 'FaWindows',
+              url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/AnalogStudio-Setup-2.0.0.exe',
+              fileSize: '120 MB',
+              fileName: 'AnalogStudio-Setup-2.0.0.exe'
+            },
+            {
+              platform: 'macOS',
+              icon: 'FaApple',
+              url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/AnalogStudio-2.0.0.dmg',
+              fileSize: '115 MB',
+              fileName: 'AnalogStudio-2.0.0.dmg'
+            },
+            {
+              platform: 'macOS Universal',
+              icon: 'FaApple',
+              url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/AnalogStudio-2.0.0-universal.dmg',
+              fileSize: '115 MB',
+              fileName: 'AnalogStudio-2.0.0-universal.dmg'
+            },
+            {
+              platform: 'Linux',
+              icon: 'FaLinux',
+              url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/software/analogstudiopro_2.0.0_amd64.deb',
+              fileSize: '110 MB',
+              fileName: 'analogstudiopro_2.0.0_amd64.deb'
+            }
+          ]
         }
       ],
       downloadUrl: 'https://github.com/AlgoscienceLab/website/releases/download/version_1.0.0/AnalogStudio-Setup-1.0.0.exe',
@@ -269,33 +316,80 @@ const Software = () => {
           <div className="product-display glass fade-in-up">
             {/* Product Header */}
             <div className="product-header">
-              {currentProduct.downloads ? (
+              {currentProduct.releases ? (
                 <div className="download-card-centered">
                   <h2 className="product-name-centered">{currentProduct.name}</h2>
                   <p className="product-tagline-centered">{currentProduct.tagline}</p>
+                  
+                  {/* Web Version Button */}
+                  {currentProduct.webVersion && (
+                    <a
+                      href={currentProduct.webVersion.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="web-version-btn"
+                    >
+                      <FaGlobe className="web-icon" />
+                      <span>Try Online Version</span>
+                      <FaRocket className="rocket-icon" />
+                    </a>
+                  )}
+
                   <div className="download-divider"></div>
-                  <h3 className="download-title-centered">DOWNLOAD FOR:</h3>
-                  <div className="platform-downloads-centered">
-                    {currentProduct.downloads.map((download, index) => (
-                      <a
-                        key={index}
-                        href={download.url}
-                        download={download.platform !== 'Web' ? download.fileName : undefined}
-                        target={download.platform === 'Web' ? '_blank' : undefined}
-                        rel={download.platform === 'Web' ? 'noopener noreferrer' : undefined}
-                        className="platform-download-btn-centered"
-                        title={`${download.platform === 'Web' ? 'Open' : 'Download for'} ${download.platform}`}
-                      >
-                        {download.icon === 'FaGlobe' && <FaGlobe className="platform-icon" />}
-                        {download.icon === 'FaWindows' && <FaWindows className="platform-icon" />}
-                        {download.icon === 'FaApple' && <FaApple className="platform-icon" />}
-                        {download.icon === 'FaLinux' && <FaLinux className="platform-icon" />}
-                        <div className="platform-info-centered">
-                          <span className="platform-name-centered">{download.platform}</span>
-                          <span className="platform-size-centered">{download.fileSize}</span>
+                  <h3 className="download-title-centered">VERSION HISTORY</h3>
+                  
+                  {/* Release Timeline */}
+                  <div className="release-timeline">
+                    {currentProduct.releases.map((release, releaseIndex) => (
+                      <div key={release.version} className={`release-item ${release.isLatest ? 'latest' : ''}`}>
+                        <div className="timeline-connector">
+                          <div className="timeline-dot"></div>
+                          {releaseIndex < currentProduct.releases.length - 1 && <div className="timeline-line"></div>}
                         </div>
-                        <FaDownload className="download-icon-centered" />
-                      </a>
+                        
+                        <div className="release-content">
+                          <div className="release-header">
+                            <div className="version-info">
+                              <span className="version-number">v{release.version}</span>
+                              {release.isLatest && <span className="latest-badge">LATEST</span>}
+                            </div>
+                            <div className="release-date">
+                              <FaCalendarAlt />
+                              <span>{release.date}</span>
+                            </div>
+                          </div>
+                          
+                          <div className="release-changes">
+                            {release.changes.map((change, idx) => (
+                              <div key={idx} className="change-item">
+                                <FaCheckCircle className="change-icon" />
+                                <span>{change}</span>
+                              </div>
+                            ))}
+                          </div>
+                          
+                          <div className="release-downloads">
+                            {release.downloads.map((download, index) => (
+                              <a
+                                key={index}
+                                href={download.url}
+                                download={download.fileName}
+                                className="platform-download-btn-centered"
+                                title={`Download for ${download.platform}`}
+                              >
+                                {download.icon === 'FaWindows' && <FaWindows className="platform-icon" />}
+                                {download.icon === 'FaApple' && <FaApple className="platform-icon" />}
+                                {download.icon === 'FaLinux' && <FaLinux className="platform-icon" />}
+                                <div className="platform-info-centered">
+                                  <span className="platform-name-centered">{download.platform}</span>
+                                  <span className="platform-size-centered">{download.fileSize}</span>
+                                </div>
+                                <FaDownload className="download-icon-centered" />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 </div>
