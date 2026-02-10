@@ -94,6 +94,13 @@ const Software = () => {
               url: 'https://github.com/algoscienceacademy/AlgoSciencelabsoftware/releases/download/newversion3/analogstudiopro_3.0.0_amd64.deb',
               fileSize: '110 MB',
               fileName: 'analogstudiopro_3.0.0_amd64.deb'
+            },
+            {
+              platform: 'Microsoft Store',
+              icon: 'FaWindows',
+              url: 'https://apps.microsoft.com/detail/9pg75l35jlmn?ocid=webpdpshare',
+              fileSize: 'Store',
+              fileName: 'AnalogStudio (Windows)'
             }
           ]
         },
