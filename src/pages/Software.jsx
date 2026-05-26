@@ -69,7 +69,7 @@ const Software = () => {
           isLatest: true,
           isPaid: true,
           price: '$10 USD',
-          polarCheckoutUrl: 'https://buy.polar.sh/polar_cl_6aUFqCSiACJLUKCVfqFK9uWk9Vfq7QbebcXO31FGRMo',
+          polarCheckoutUrl: 'https://buy.polar.sh/polar_cl_bCxYk6SGSLiys2Cd8JkncyKyOzwCTFFxRCPjp44kgOY',
           changes: [
             'Super Awesome edition with premium features',
             'Revolutionary simulation engine upgrade',
