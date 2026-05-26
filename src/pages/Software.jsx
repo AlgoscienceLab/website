@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FaDownload, FaWindows, FaInfoCircle, FaCog, FaMicrochip, FaPlay, FaChevronLeft, FaChevronRight, FaStar, FaCheckCircle, FaRocket, FaLayerGroup, FaPhone, FaSpinner, FaLock, FaApple, FaLinux, FaGlobe, FaCalendarAlt, FaTag } from 'react-icons/fa';
+import { FaDownload, FaWindows, FaInfoCircle, FaCog, FaMicrochip, FaPlay, FaChevronLeft, FaChevronRight, FaStar, FaCheckCircle, FaRocket, FaLayerGroup, FaPhone, FaSpinner, FaLock, FaApple, FaLinux, FaGlobe, FaCalendarAlt, FaTag, FaDollarSign, FaCrown, FaShoppingCart } from 'react-icons/fa';
 import './Software.css';
 
 const Software = () => {
@@ -14,7 +14,7 @@ const Software = () => {
       id: 1,
       name: 'AnalogStudio',
       tagline: 'Professional Schematic Editor',
-      version: '3.0.0',
+      version: '4.0.0',
       size: '115 MB',
       // primary image (kept for backward compatibility)
       image: '/Resources/analogstudioimage/capture_251210_124322.png',
@@ -64,9 +64,26 @@ const Software = () => {
       },
       releases: [
         {
+          version: '4.0.0',
+          date: 'May 2026',
+          isLatest: true,
+          isPaid: true,
+          price: '$10 USD',
+          polarCheckoutUrl: 'https://buy.polar.sh/polar_cl_6aUFqCSiACJLUKCVfqFK9uWk9Vfq7QbebcXO31FGRMo',
+          changes: [
+            'Super Awesome edition with premium features',
+            'Revolutionary simulation engine upgrade',
+            'Advanced PDK library expansion',
+            'AI-powered circuit optimization',
+            'Real-time multi-user collaboration',
+            'Next-gen waveform analysis'
+          ],
+          downloads: []
+        },
+        {
           version: '3.0.0',
           date: 'February 2026',
-          isLatest: true,
+          isLatest: false,
           changes: [
             'Enhanced simulation engine',
             'New component library',
@@ -375,6 +392,39 @@ const Software = () => {
                             ))}
                           </div>
                           
+                          {/* Polar Purchase Card for paid releases */}
+                          {release.isPaid && (
+                            <div className="polar-purchase-card">
+                              <div className="purchase-card-header">
+                                <div className="purchase-badge">
+                                  <FaCrown className="crown-icon" />
+                                  <span>SUPER AWESOME EDITION</span>
+                                </div>
+                                <div className="purchase-price">
+                                  <span className="price-amount">{release.price}</span>
+                                  <span className="price-label">One-time purchase</span>
+                                </div>
+                              </div>
+                              <div className="purchase-card-body">
+                                <p className="purchase-description">
+                                  Get the latest AnalogStudio 4 with all premium features. Secure checkout via Polar payment gateway.
+                                </p>
+                                <a
+                                  href={release.polarCheckoutUrl}
+                                  data-polar-checkout
+                                  data-polar-checkout-theme="dark"
+                                  className="polar-buy-btn"
+                                >
+                                  <FaShoppingCart className="buy-icon" />
+                                  <span>Purchase Now — {release.price}</span>
+                                  <FaRocket className="rocket-icon" />
+                                </a>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Regular download buttons for free releases */}
+                          {release.downloads && release.downloads.length > 0 && (
                           <div className="release-downloads">
                             {release.downloads.map((download, index) => (
                               <a
@@ -395,6 +445,7 @@ const Software = () => {
                               </a>
                             ))}
                           </div>
+                          )}
                         </div>
                       </div>
                     ))}

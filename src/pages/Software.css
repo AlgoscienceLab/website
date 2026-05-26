@@ -532,6 +532,209 @@
   padding: 12px 16px;
 }
 
+/* ==================== POLAR PURCHASE CARD ==================== */
+.polar-purchase-card {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.12) 0%, rgba(184, 134, 11, 0.08) 50%, rgba(212, 175, 55, 0.06) 100%);
+  border: 2px solid rgba(212, 175, 55, 0.4);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+  margin-bottom: 8px;
+  position: relative;
+  overflow: hidden;
+  animation: purchase-glow 3s ease-in-out infinite;
+}
+
+.polar-purchase-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--gold-500), #fff8dc, var(--gold-500));
+  background-size: 200% 100%;
+  animation: shimmer 3s ease-in-out infinite;
+}
+
+@keyframes purchase-glow {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(212, 175, 55, 0.15), inset 0 0 30px rgba(212, 175, 55, 0.03);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(212, 175, 55, 0.25), inset 0 0 40px rgba(212, 175, 55, 0.06);
+  }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.purchase-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.purchase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.25) 0%, rgba(184, 134, 11, 0.15) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: var(--radius-full);
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--gold-400);
+}
+
+.purchase-badge .crown-icon {
+  font-size: 1rem;
+  color: #ffd700;
+  filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.6));
+  animation: crown-bounce 2s ease-in-out infinite;
+}
+
+@keyframes crown-bounce {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-3px) rotate(-5deg); }
+  75% { transform: translateY(-3px) rotate(5deg); }
+}
+
+.purchase-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.purchase-price .price-amount {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 900;
+  color: #ffd700;
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 20px rgba(255, 215, 0, 0.4);
+  line-height: 1;
+}
+
+.purchase-price .price-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  margin-top: 4px;
+}
+
+.purchase-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.purchase-description {
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.polar-buy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 18px 36px;
+  background: linear-gradient(135deg, #d4af37 0%, #b8860b 40%, #d4af37 100%);
+  background-size: 200% 200%;
+  border: none;
+  border-radius: var(--radius-full);
+  color: #0a0c10;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.4s ease;
+  box-shadow: 0 6px 24px rgba(212, 175, 55, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
+  position: relative;
+  overflow: hidden;
+  animation: btn-gradient 4s ease infinite;
+}
+
+@keyframes btn-gradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.polar-buy-btn::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    45deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.15) 50%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  transition: transform 0.6s ease;
+}
+
+.polar-buy-btn:hover::after {
+  transform: translateX(100%);
+}
+
+.polar-buy-btn:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 12px 40px rgba(212, 175, 55, 0.5), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.polar-buy-btn .buy-icon {
+  font-size: 1.2rem;
+}
+
+.polar-buy-btn .rocket-icon {
+  font-size: 1rem;
+  transition: transform 0.3s ease;
+}
+
+.polar-buy-btn:hover .rocket-icon {
+  transform: translateX(4px) translateY(-4px);
+}
+
+@media (max-width: 768px) {
+  .polar-purchase-card {
+    padding: 20px;
+  }
+
+  .purchase-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .purchase-price {
+    align-items: flex-start;
+  }
+
+  .polar-buy-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 16px 24px;
+    font-size: 0.95rem;
+  }
+}
+
 /* Responsive Timeline */
 @media (max-width: 768px) {
   .release-timeline {
