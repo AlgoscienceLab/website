@@ -295,25 +295,7 @@ const AuthPage = ({ defaultMode = 'student-login' }) => {
 
             {mode !== 'forgot-password' && (
               <div className="lms-field">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label>{mode === 'reset-password' ? 'New Password *' : 'Password *'}</label>
-                  {(mode === 'student-login' || mode === 'admin-login') && (
-                    <button
-                      type="button"
-                      onClick={() => setMode('forgot-password')}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--gold-400)',
-                        fontSize: '0.8rem',
-                        cursor: 'pointer',
-                        textDecoration: 'underline',
-                      }}
-                    >
-                      Forgot Password?
-                    </button>
-                  )}
-                </div>
+                <label>{mode === 'reset-password' ? 'New Password *' : 'Password *'}</label>
                 <div style={{ position: 'relative' }}>
                   <input
                     className="lms-input"

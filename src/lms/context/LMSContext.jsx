@@ -435,6 +435,17 @@ export const LMSProvider = ({ children }) => {
           password,
         });
         if (!error && res.user) {
+          // Check if admin banned/suspended this student
+          const matchedStu = data.students.find(
+            (s) => s.id === res.user.id || (s.email || '').toLowerCase() === cleanEmail
+          );
+          if (matchedStu && (matchedStu.status === 'banned' || matchedStu.status === 'suspended')) {
+            await supabase.auth.signOut().catch(() => {});
+            return {
+              ok: false,
+              error: 'Your account has been banned by the administrator. Contact support.',
+            };
+          }
           const user = {
             id: res.user.id,
             name: res.user.user_metadata?.name || cleanEmail.split('@')[0],
@@ -833,6 +844,32 @@ export const LMSProvider = ({ children }) => {
     }
     addLog('UPDATE', 'Student', `Updated student (${id})`);
     notify('Student profile updated');
+  };
+
+  const adminUpdateStudentPassword = async (studentId, email, newPassword) => {
+    const smtpApi = (import.meta.env.VITE_SMTP_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+    try {
+      const resp = await fetch(`${smtpApi}/api/admin/update-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: studentId, email, password: newPassword }),
+      });
+      const json = await resp.json().catch(() => null);
+      if (resp.ok && json?.ok) {
+        addLog('UPDATE', 'Student Password', `Admin reset password for ${email}`);
+        notify('Password updated in Supabase Auth!', 'success');
+        return { ok: true };
+      }
+      if (json?.error) {
+        return { ok: false, error: json.error };
+      }
+    } catch {
+      // Backend server not running
+    }
+    return {
+      ok: false,
+      error: 'Start your admin backend server (npm run smtp) with SUPABASE_SERVICE_ROLE_KEY in .env to update passwords in Supabase Auth.',
+    };
   };
 
   const deleteStudent = (id) => {
@@ -1534,6 +1571,7 @@ export const LMSProvider = ({ children }) => {
     // People
     addStudent,
     updateStudent,
+    adminUpdateStudentPassword,
     deleteStudent,
     addInstructor,
     updateInstructor,
