@@ -40,7 +40,21 @@ const ICE_SERVERS = {
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
     { urls: 'stun:stun3.l.google.com:19302' },
+    {
+      urls: 'stun:stun.relay.metered.ca:80',
+    },
+    {
+      urls: 'turn:global.relay.metered.ca:80',
+      username: 'e8dd65c92f5d1a5e1d8e8f9a',
+      credential: 'n2j8e3f4g5h6',
+    },
+    {
+      urls: 'turn:global.relay.metered.ca:443?transport=tcp',
+      username: 'e8dd65c92f5d1a5e1d8e8f9a',
+      credential: 'n2j8e3f4g5h6',
+    },
   ],
+  iceCandidatePoolSize: 4,
 };
 
 // Always mounts video & unmuted audio element and binds MediaStream reliably
@@ -85,6 +99,7 @@ const RemoteMediaTile = ({ peer, isSpotlight = false, compact = false, onAudioBl
           ref={videoRef}
           autoPlay
           playsInline
+          webkit-playsinline="true"
           muted
           className="lc-tile-video"
           style={{ objectFit: peer.screenOn && isSpotlight ? 'contain' : 'cover' }}
@@ -165,6 +180,7 @@ const LiveClassroom = () => {
   const [elapsed, setElapsed] = useState(0);
   const [wsConnected, setWsConnected] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   // Permissions controlled by Host (stored in live room state & synced live!)
   const coHosts = liveClass?.coHosts || [];
@@ -644,12 +660,12 @@ const LiveClassroom = () => {
   };
 
   const unlockAllAudio = () => {
-    document.querySelectorAll('audio').forEach((el) => {
-      el.muted = false;
+    document.querySelectorAll('audio, video').forEach((el) => {
+      if (el.tagName === 'AUDIO') el.muted = false;
       el.play?.().catch(() => {});
     });
     setAudioBlocked(false);
-    notify('Audio enabled!');
+    notify('Live audio & video unlocked!');
   };
 
   const toggleCamera = async () => {
@@ -1023,7 +1039,7 @@ const LiveClassroom = () => {
       </header>
 
       {/* Main Google Meet-Style Grid */}
-      <div className="lc-body">
+      <div className={`lc-body ${mobileDrawerOpen ? 'drawer-open' : ''}`}>
         <div className="lc-stage-col">
           {stageMode === 'whiteboard' ? (
             <div className="lc-whiteboard-wrap">
@@ -1145,6 +1161,13 @@ const LiveClassroom = () => {
               <FaChalkboard />
               <span>Board</span>
             </button>
+            <button
+              className={`lc-dock-btn lc-mobile-drawer-btn ${mobileDrawerOpen ? 'active' : ''}`}
+              onClick={() => setMobileDrawerOpen((v) => !v)}
+            >
+              <FaUsers />
+              <span>{mobileDrawerOpen ? 'Hide' : `Panel (${allParticipants.length})`}</span>
+            </button>
             <button className="lc-dock-btn" onClick={() => document.documentElement.requestFullscreen?.()}>
               <FaExpand />
               <span>Full</span>
@@ -1156,8 +1179,8 @@ const LiveClassroom = () => {
           </div>
         </div>
 
-        {/* Right Interactive Drawer */}
-        <aside className="lc-side-col">
+        {/* Right Interactive Drawer (collapsible slide-up on mobile) */}
+        <aside className={`lc-side-col ${mobileDrawerOpen ? 'mobile-open' : ''}`}>
           <div className="lc-side-tabs">
             <button className={`lc-side-tab ${sideTab === 'chat' ? 'active' : ''}`} onClick={() => setSideTab('chat')} title="Chat">
               <FaComments /><span>{chatMessages.length || ''}</span>
