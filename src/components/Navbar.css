@@ -7,8 +7,8 @@
   top: 24px;
   left: 50%;
   transform: translateX(-50%);
-  width: 70%;
-  max-width: 1100px;
+  width: 88%;
+  max-width: 1320px;
   z-index: 1000;
   padding: 14px 32px;
   background: rgba(10, 12, 16, 0.6);
@@ -129,6 +129,38 @@
 
 .nav-link.active::before {
   width: 60%;
+}
+
+/* Prominent Login / Sign Up Button */
+.nav-auth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-left: 14px;
+  padding: 12px 24px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0a0c10;
+  background: var(--gradient-gold);
+  border: 1px solid rgba(255, 213, 79, 0.5);
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  box-shadow: 0 6px 24px rgba(212, 175, 55, 0.32);
+  transition: all 0.3s ease;
+}
+
+.nav-auth-btn svg {
+  font-size: 0.9rem;
+}
+
+.nav-auth-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 10px 30px rgba(212, 175, 55, 0.5);
+  color: #0a0c10;
 }
 
 /* Mobile Menu Toggle */
@@ -257,6 +289,14 @@
 
   .nav-link::before {
     display: none;
+  }
+
+  .nav-auth-btn {
+    width: 100%;
+    margin-left: 0;
+    margin-top: 8px;
+    padding: 15px 24px;
+    font-size: 0.85rem;
   }
 
   .logo-text {

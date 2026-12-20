@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { FaBars, FaTimes } from 'react-icons/fa';
+import { FaBars, FaTimes, FaSignInAlt, FaUserGraduate, FaShieldAlt } from 'react-icons/fa';
 import PyramidLogo from './PyramidLogo';
+import { useLMS } from '../lms/context/LMSContext';
 import './Navbar.css';
 
 const Navbar = () => {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+  const { currentUser } = useLMS();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -21,10 +23,13 @@ const Navbar = () => {
   const navItems = [
     { name: 'Home', path: '/' },
     { name: 'About', path: '/about' },
+    { name: 'Courses', path: '/courses' },
     { name: 'Gallery', path: '/gallery' },
     { name: 'Software', path: '/software' },
     { name: 'Contact', path: '/contact' }
   ];
+
+  const portalPath = currentUser?.role === 'admin' ? '/admin' : '/student';
 
   return (
     <>
@@ -55,6 +60,26 @@ const Navbar = () => {
                   {item.name}
                 </Link>
               ))}
+
+              {currentUser ? (
+                <Link
+                  to={portalPath}
+                  className="nav-auth-btn"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {currentUser.role === 'admin' ? <FaShieldAlt /> : <FaUserGraduate />}
+                  <span>{currentUser.role === 'admin' ? 'Admin Panel' : 'Student Panel'}</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/auth"
+                  className="nav-auth-btn"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <FaSignInAlt />
+                  <span>Login / Sign Up</span>
+                </Link>
+              )}
             </div>
 
             <button 
