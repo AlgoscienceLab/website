@@ -239,10 +239,8 @@ const CoursesCatalog = () => {
       {filtered.length === 0 ? (
         <EmptyState
           icon={<FaBookOpen />}
-          title="No published VLSI courses yet"
-          description="Courses created and published from the Super Admin LMS Panel will appear here automatically."
-          actionLabel={currentUser?.role === 'admin' ? 'Create First Course in Admin' : 'Go to Admin Panel'}
-          onAction={() => navigate('/admin')}
+          title="No courses available"
+          description="Please check back soon for upcoming VLSI & semiconductor courses."
         />
       ) : (
         <div className="lms-grid-3">

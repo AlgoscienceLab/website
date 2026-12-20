@@ -267,9 +267,28 @@ export const LMSProvider = ({ children }) => {
               ...(row.payload.settings || {}),
             },
           }));
+        } else if (!error && (!row?.payload || Object.keys(row.payload).length === 0)) {
+          // Supabase is empty: if this device already has local courses/data, push it UP immediately once signed in!
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (sessionData?.session) {
+            const hasLocalData =
+              data.courses?.length > 0 ||
+              data.students?.length > 0 ||
+              data.instructors?.length > 0 ||
+              data.batches?.length > 0 ||
+              data.enrollments?.length > 0;
+            if (hasLocalData) {
+              await supabase.from('lms_state').upsert({
+                id: 'primary',
+                payload: data,
+                updated_at: new Date().toISOString(),
+                updated_by: sessionData.session.user.id,
+              });
+            }
+          }
         }
-      } catch {
-        // gracefully keep localStorage state if schema not pushed yet
+      } catch (err) {
+        console.error('Supabase pullState error:', err);
       } finally {
         if (mounted) setCloudReady(true);
       }
