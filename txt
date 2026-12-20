@@ -1,0 +1,19 @@
+এই এররটি এসেছে কারণ Supabase CLI-তে এখনো লগইন করা হয়নি (Access token not provided)। নিচের যেকোনো ১টি উপায় ফলো করলেই সাথে সাথে ডিপ্লয় হয়ে যাবে:
+
+উপায় ১: টার্মিনাল থেকে (২টি কমান্ড)
+
+প্রথমে লগইন করুন (ব্রাউজারে Supabase অ্যাকাউন্ট অনুমোদন করতে বলবে):
+
+powershell
+npx supabase login
+
+তারপর ডিপ্লয় করুন:
+
+powershell
+npx supabase functions deploy admin-update-password --project-ref xkllmhxgylexkeyqlfaz
+উপায় ২: CLI ছাড়াই (সবচেয়ে সহজ, ৩০ সেকেন্ড)
+Supabase Dashboard → Edge Functions → Deploy a new function → Via Editor।
+Function নাম দিন: admin-update-password
+index.ts-এর পুরো কোড কপি করে পেস্ট করুন এবং Deploy function চাপুন।
+
+ব্যাস—একবার ডিপ্লয় হলেই অ্যাডমিন প্যানেলের Set / Update Password (🔑) বাটন কোনো লোকাল সার্ভার ছাড়াই ২৪/৭ কাজ করবে।

@@ -851,21 +851,38 @@ export const LMSProvider = ({ children }) => {
       return { ok: false, error: 'Supabase is not configured.' };
     }
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) {
+        return {
+          ok: false,
+          error: 'Your admin session expired. Please sign out and sign in as Super Admin again.',
+        };
+      }
+
       const { data: fnData, error: fnError } = await supabase.functions.invoke(
         'admin-update-password',
         {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
           body: { userId: studentId, email, password: newPassword },
         }
       );
+
       if (fnError) {
-        return {
-          ok: false,
-          error:
-            fnError.message?.includes('Failed to send') || fnError.message?.includes('not found')
-              ? 'Edge Function "admin-update-password" is not deployed yet in Supabase. Deploy supabase/functions/admin-update-password/index.ts in Supabase Dashboard → Edge Functions (no local server needed!).'
-              : fnError.message,
-        };
+        let realError = fnError.message;
+        try {
+          if (fnError.context && typeof fnError.context.json === 'function') {
+            const errBody = await fnError.context.json();
+            if (errBody?.error) realError = errBody.error;
+          }
+        } catch {
+          // ignore parse error
+        }
+        return { ok: false, error: realError };
       }
+
       if (fnData?.ok) {
         addLog('UPDATE', 'Student Password', `Admin updated password for ${email}`);
         notify('Password updated in Supabase Auth!', 'success');
