@@ -25,11 +25,15 @@ import {
   FaExpand,
   FaCircle,
   FaHeadphones,
+  FaUserShield,
+  FaLock,
+  FaUnlock,
+  FaVolumeUp,
 } from 'react-icons/fa';
 import { useLMS } from '../context/LMSContext';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
 
-const CHANNEL_NAME = 'asl_live_classroom_sync_v1';
+const CHANNEL_NAME = 'asl_live_classroom_sync_v2';
 const ICE_SERVERS = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -39,12 +43,14 @@ const ICE_SERVERS = {
   ],
 };
 
-// Always mounts video/audio element & binds stream reliably via effect
-const RemoteMediaTile = ({ peer, isSpotlight = false }) => {
+// Always mounts video & unmuted audio element and binds MediaStream reliably
+const RemoteMediaTile = ({ peer, isSpotlight = false, compact = false, onAudioBlocked }) => {
   const videoRef = useRef(null);
   const audioRef = useRef(null);
   const stream = peer?.stream || null;
-  const hasVideo = Boolean(stream && stream.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled));
+  const hasVideo = Boolean(
+    stream && stream.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled)
+  );
   const showVideo = hasVideo && (peer.camOn || peer.screenOn);
 
   useEffect(() => {
@@ -59,13 +65,19 @@ const RemoteMediaTile = ({ peer, isSpotlight = false }) => {
       audioRef.current.srcObject = stream;
       audioRef.current.muted = false;
       audioRef.current.volume = 1;
-      audioRef.current.play?.().catch(() => {});
+      const p = audioRef.current.play?.();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => onAudioBlocked?.());
+      }
     }
-  }, [stream, peer.micOn]);
+  }, [stream, peer.micOn, onAudioBlocked]);
 
   return (
-    <div className={`lc-tile ${isSpotlight ? 'spotlight' : ''} ${peer.role === 'admin' ? 'host-tile' : ''}`}>
-      {/* Always-mounted unmuted audio playback for this participant */}
+    <div
+      className={`lc-tile ${isSpotlight ? 'spotlight' : ''} ${compact ? 'compact' : ''} ${
+        peer.role === 'admin' || peer.effectiveRole === 'cohost' ? 'host-tile' : ''
+      }`}
+    >
       <audio ref={audioRef} autoPlay playsInline />
 
       {showVideo ? (
@@ -75,11 +87,11 @@ const RemoteMediaTile = ({ peer, isSpotlight = false }) => {
           playsInline
           muted
           className="lc-tile-video"
-          style={{ objectFit: peer.screenOn ? 'contain' : 'cover' }}
+          style={{ objectFit: peer.screenOn && isSpotlight ? 'contain' : 'cover' }}
         />
       ) : (
         <div className="lc-tile-avatar-wrap">
-          <div className="lc-tile-avatar">
+          <div className={`lc-tile-avatar ${compact ? 'sm' : ''}`}>
             {(peer.name || 'U').charAt(0).toUpperCase()}
           </div>
           <div className="lc-tile-name-center">{peer.name || 'Participant'}</div>
@@ -95,7 +107,11 @@ const RemoteMediaTile = ({ peer, isSpotlight = false }) => {
             <FaMicrophoneSlash style={{ marginRight: 5, color: '#f87171' }} />
           )}
           {peer.name}
-          {peer.role === 'admin' ? ' (Host)' : ''}
+          {peer.role === 'admin'
+            ? ' (Host)'
+            : peer.effectiveRole === 'cohost'
+            ? ' (Co-Host)'
+            : ''}
         </span>
       </div>
     </div>
@@ -109,34 +125,32 @@ const LiveClassroom = () => {
 
   const liveClass = data.liveClasses.find((l) => l.id === roomId);
   const course = liveClass ? data.courses.find((c) => c.id === liveClass.courseId) : null;
-  const moduleObj = liveClass && course
-    ? (course.modules || []).find((m) => m.id === liveClass.moduleId)
-    : null;
+  const moduleObj =
+    liveClass && course
+      ? (course.modules || []).find((m) => m.id === liveClass.moduleId)
+      : null;
 
   const isHost = currentUser?.role === 'admin';
   const myName = currentUser?.name || 'Guest';
   const myRole = currentUser?.role || 'student';
-  // Unique per-tab session id so even testing with the same account in 2 tabs works!
   const tabKeyRef = useRef(`${currentUser?.id || 'guest'}_${Math.random().toString(36).slice(2, 7)}`);
   const myPeerId = tabKeyRef.current;
   const myUserId = currentUser?.id || myPeerId;
 
-  // Local media refs (separate audio, camera, and screen streams)
+  // Local media refs
   const localCamVideoRef = useRef(null);
   const localScreenVideoRef = useRef(null);
   const monitorAudioRef = useRef(null);
-
   const audioStreamRef = useRef(null);
   const camStreamRef = useRef(null);
   const screenStreamRef = useRef(null);
 
-  // WebRTC & Realtime refs
-  const peersRef = useRef({}); // peerId -> RTCPeerConnection
-  const iceQueueRef = useRef({}); // peerId -> RTCIceCandidateInit[]
-  const remoteStreamsRef = useRef({}); // peerId -> MediaStream
+  // WebRTC & Realtime WebSocket refs
+  const peersRef = useRef({});
+  const iceQueueRef = useRef({});
+  const remoteStreamsRef = useRef({});
   const supaChannelRef = useRef(null);
   const localBcRef = useRef(null);
-
   const mediaRecorderRef = useRef(null);
   const recordedChunksRef = useRef([]);
 
@@ -147,12 +161,20 @@ const LiveClassroom = () => {
   const [recording, setRecording] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
   const [stageMode, setStageMode] = useState('video'); // video | whiteboard
-  const [sideTab, setSideTab] = useState('chat'); // chat | participants | polls | qa | feedback | notes
+  const [sideTab, setSideTab] = useState('participants'); // default open to show everyone!
   const [elapsed, setElapsed] = useState(0);
+  const [wsConnected, setWsConnected] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false);
 
-  // Real-time Participants & Remote Streams state
-  const [presenceList, setPresenceList] = useState([]); // [{ peerId, userId, name, role, micOn, camOn, screenOn }]
-  const [streamVersion, setStreamVersion] = useState(0); // bump when any remote stream updates
+  // Permissions controlled by Host (stored in live room state & synced live!)
+  const coHosts = liveClass?.coHosts || [];
+  const screenAllowedIds = liveClass?.screenAllowedIds || [];
+  const isCoHost = coHosts.includes(myUserId);
+  const canShareScreen = isHost || isCoHost || screenAllowedIds.includes(myUserId);
+
+  // Live Participants & Remote Streams
+  const [presenceList, setPresenceList] = useState([]);
+  const [streamVersion, setStreamVersion] = useState(0);
 
   // Interaction inputs
   const [chatInput, setChatInput] = useState('');
@@ -171,7 +193,7 @@ const LiveClassroom = () => {
   const [wbColor, setWbColor] = useState('#ffca28');
   const [wbSize, setWbSize] = useState(3);
 
-  // Session timer
+  // Timer
   useEffect(() => {
     const t = setInterval(() => setElapsed((s) => s + 1), 1000);
     return () => clearInterval(t);
@@ -181,7 +203,6 @@ const LiveClassroom = () => {
     if (liveClass?.classNotes !== undefined) setNotesDraft(liveClass.classNotes);
   }, [liveClass?.classNotes]);
 
-  // Attach local camera & screen previews whenever toggled
   useEffect(() => {
     if (localCamVideoRef.current && camStreamRef.current) {
       localCamVideoRef.current.srcObject = camStreamRef.current;
@@ -196,7 +217,6 @@ const LiveClassroom = () => {
     }
   }, [screenOn, stageMode]);
 
-  // Build combined local broadcast MediaStream (prefers screen video if sharing, else camera)
   const getOutboundStream = useCallback(() => {
     const tracks = [];
     const videoTrack =
@@ -208,7 +228,6 @@ const LiveClassroom = () => {
     return new MediaStream(tracks);
   }, []);
 
-  // Push our live media state to Supabase Presence
   const trackMyPresence = useCallback(
     async (overrides = {}) => {
       if (!supaChannelRef.current) return;
@@ -218,19 +237,24 @@ const LiveClassroom = () => {
           userId: myUserId,
           name: myName,
           role: myRole,
+          effectiveRole: isHost ? 'admin' : isCoHost ? 'cohost' : 'student',
           micOn: overrides.micOn ?? micOn,
           camOn: overrides.camOn ?? camOn,
           screenOn: overrides.screenOn ?? screenOn,
           joinedAt: Date.now(),
         });
       } catch {
-        // ignore track errors before subscribed
+        // ignore before subscribe
       }
     },
-    [myPeerId, myUserId, myName, myRole, micOn, camOn, screenOn]
+    [myPeerId, myUserId, myName, myRole, isHost, isCoHost, micOn, camOn, screenOn]
   );
 
-  // Create or reuse a bidirectional RTCPeerConnection for a remote peer
+  // Re-track presence whenever role promotion changes
+  useEffect(() => {
+    if (wsConnected) trackMyPresence();
+  }, [isCoHost, wsConnected, trackMyPresence]);
+
   const ensurePeerConnection = useCallback(
     (remotePeerId) => {
       if (peersRef.current[remotePeerId]) return peersRef.current[remotePeerId];
@@ -239,7 +263,6 @@ const LiveClassroom = () => {
       peersRef.current[remotePeerId] = pc;
       iceQueueRef.current[remotePeerId] = iceQueueRef.current[remotePeerId] || [];
 
-      // Attach any existing local tracks
       const outbound = getOutboundStream();
       outbound.getTracks().forEach((t) => pc.addTrack(t, outbound));
 
@@ -259,7 +282,6 @@ const LiveClassroom = () => {
           remoteStream = new MediaStream();
           remoteStreamsRef.current[remotePeerId] = remoteStream;
         }
-        // Avoid duplicate tracks
         const exists = remoteStream.getTracks().some((t) => t.id === e.track.id);
         if (!exists) {
           remoteStream.addTrack(e.track);
@@ -278,12 +300,10 @@ const LiveClassroom = () => {
     [getOutboundStream, myPeerId]
   );
 
-  // Send offer to a specific remote peer (with current outbound tracks)
   const sendOfferToPeer = useCallback(
     async (remotePeerId) => {
       try {
         const pc = ensurePeerConnection(remotePeerId);
-        // Replace senders cleanly to match latest outbound tracks
         const outbound = getOutboundStream();
         const senders = pc.getSenders();
 
@@ -314,23 +334,29 @@ const LiveClassroom = () => {
     [ensurePeerConnection, getOutboundStream, myPeerId]
   );
 
-  // Renegotiate with ALL currently connected peers after toggling Mic/Cam/Screen
   const broadcastMediaUpdate = useCallback(
     async (overrides = {}) => {
       await trackMyPresence(overrides);
-      const otherPeerIds = Object.keys(peersRef.current);
-      // Also include any presence peers not yet connected
+      const targets = new Set(Object.keys(peersRef.current));
       presenceList.forEach((p) => {
-        if (p.peerId !== myPeerId && !otherPeerIds.includes(p.peerId)) {
-          otherPeerIds.push(p.peerId);
-        }
+        if (p.peerId && p.peerId !== myPeerId) targets.add(p.peerId);
       });
-      await Promise.all(otherPeerIds.map((pid) => sendOfferToPeer(pid)));
+      await Promise.all(Array.from(targets).map((pid) => sendOfferToPeer(pid)));
     },
     [trackMyPresence, presenceList, myPeerId, sendOfferToPeer]
   );
 
-  // Supabase Realtime Channel: Presence + Bidirectional WebRTC + Chat/Hands/Polls sync
+  // Force-mute helper (called when Host clicks Mute on a student)
+  const applyForceMute = useCallback(() => {
+    audioStreamRef.current?.getAudioTracks().forEach((t) => {
+      t.enabled = false;
+    });
+    setMicOn(false);
+    trackMyPresence({ micOn: false });
+    notify('You were muted by the Host.', 'info');
+  }, [trackMyPresence, notify]);
+
+  // Supabase Realtime WebSocket Channel: Presence + WebRTC + Host Moderation Commands
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase || !roomId) return;
 
@@ -344,21 +370,24 @@ const LiveClassroom = () => {
 
     const syncPresence = () => {
       const state = ch.presenceState();
-      const flat = [];
+      const map = new Map();
       Object.values(state).forEach((entries) => {
         if (Array.isArray(entries) && entries.length > 0) {
-          flat.push(entries[entries.length - 1]);
+          const latest = entries[entries.length - 1];
+          if (latest?.peerId) map.set(latest.peerId, latest);
         }
       });
-      // Deduplicate by peerId
-      const uniqueMap = new Map();
-      flat.forEach((p) => {
-        if (p?.peerId) uniqueMap.set(p.peerId, p);
-      });
-      const list = Array.from(uniqueMap.values());
+      const list = Array.from(map.values()).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
       setPresenceList(list);
 
-      // Clean up disconnected peers
+      // Connect with any peer using deterministic ordering (avoids WebRTC glare!)
+      list.forEach((p) => {
+        if (p.peerId !== myPeerId && !peersRef.current[p.peerId] && myPeerId < p.peerId) {
+          sendOfferToPeer(p.peerId);
+        }
+      });
+
+      // Remove disconnected peers
       const activeIds = new Set(list.map((p) => p.peerId));
       Object.keys(peersRef.current).forEach((pid) => {
         if (!activeIds.has(pid)) {
@@ -371,18 +400,34 @@ const LiveClassroom = () => {
     };
 
     ch.on('presence', { event: 'sync' }, syncPresence);
-    ch.on('presence', { event: 'join' }, ({ newPresences }) => {
-      syncPresence();
-      // Deterministic initiator avoids glare: initiate offer toward newcomers
-      (newPresences || []).forEach((p) => {
-        if (p?.peerId && p.peerId !== myPeerId) {
-          sendOfferToPeer(p.peerId);
-        }
-      });
-    });
+    ch.on('presence', { event: 'join' }, syncPresence);
     ch.on('presence', { event: 'leave' }, syncPresence);
 
-    // Chat sync
+    // Host moderation commands (Mute, Co-Host, Screen Permission)
+    ch.on('broadcast', { event: 'host_command' }, ({ payload }) => {
+      if (!payload) return;
+      if (payload.command === 'mute' && payload.targetUserId === myUserId) {
+        applyForceMute();
+      } else if (payload.command === 'cohost_update') {
+        updateLiveRoom(roomId, (room) => ({ ...room, coHosts: payload.coHosts || [] }));
+      } else if (payload.command === 'screen_perm_update') {
+        updateLiveRoom(roomId, (room) => ({ ...room, screenAllowedIds: payload.screenAllowedIds || [] }));
+        if (payload.targetUserId === myUserId) {
+          notify(
+            payload.granted
+              ? 'Host granted you Screen Share permission!'
+              : 'Host revoked your Screen Share permission.',
+            payload.granted ? 'success' : 'info'
+          );
+          if (!payload.granted && screenOn) {
+            screenStreamRef.current?.getTracks().forEach((t) => t.stop());
+            screenStreamRef.current = null;
+            setScreenOn(false);
+          }
+        }
+      }
+    });
+
     ch.on('broadcast', { event: 'room_chat' }, ({ payload }) => {
       if (!payload) return;
       updateLiveRoom(roomId, (room) => ({
@@ -391,7 +436,6 @@ const LiveClassroom = () => {
       }));
     });
 
-    // Raise hand sync
     ch.on('broadcast', { event: 'room_hand' }, ({ payload }) => {
       if (!payload) return;
       updateLiveRoom(roomId, (room) => {
@@ -404,21 +448,16 @@ const LiveClassroom = () => {
       });
     });
 
-    // WebRTC Signaling (Bidirectional with ICE queue!)
     ch.on('broadcast', { event: 'webrtc_signal' }, async ({ payload }) => {
       if (!payload || payload.to !== myPeerId) return;
       const fromId = payload.from;
-
       try {
         const pc = ensurePeerConnection(fromId);
-
         if (payload.type === 'offer') {
           await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-          // Drain queued ICE candidates
-          const queue = iceQueueRef.current[fromId] || [];
-          while (queue.length > 0) {
-            const c = queue.shift();
-            await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+          const q = iceQueueRef.current[fromId] || [];
+          while (q.length > 0) {
+            await pc.addIceCandidate(new RTCIceCandidate(q.shift())).catch(() => {});
           }
           const answer = await pc.createAnswer();
           await pc.setLocalDescription(answer);
@@ -430,10 +469,9 @@ const LiveClassroom = () => {
         } else if (payload.type === 'answer') {
           if (pc.signalingState === 'have-local-offer') {
             await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-            const queue = iceQueueRef.current[fromId] || [];
-            while (queue.length > 0) {
-              const c = queue.shift();
-              await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+            const q = iceQueueRef.current[fromId] || [];
+            while (q.length > 0) {
+              await pc.addIceCandidate(new RTCIceCandidate(q.shift())).catch(() => {});
             }
           }
         } else if (payload.type === 'ice' && payload.candidate) {
@@ -445,26 +483,31 @@ const LiveClassroom = () => {
           }
         }
       } catch (err) {
-        console.warn('WebRTC signaling error:', err);
+        console.warn('WebRTC signal error:', err);
       }
     });
 
     ch.subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
+        setWsConnected(true);
         await ch.track({
           peerId: myPeerId,
           userId: myUserId,
           name: myName,
           role: myRole,
+          effectiveRole: isHost ? 'admin' : 'student',
           micOn: false,
           camOn: false,
           screenOn: false,
           joinedAt: Date.now(),
         });
+      } else {
+        setWsConnected(false);
       }
     });
 
     return () => {
+      setWsConnected(false);
       Object.values(peersRef.current).forEach((pc) => pc.close());
       peersRef.current = {};
       remoteStreamsRef.current = {};
@@ -475,7 +518,7 @@ const LiveClassroom = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId, myPeerId]);
 
-  // Same-browser cross-tab BroadcastChannel fallback for chat/hands
+  // Same-browser cross-tab fallback for chat
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined' || !roomId) return;
     const bc = new BroadcastChannel(CHANNEL_NAME);
@@ -496,7 +539,7 @@ const LiveClassroom = () => {
     };
   }, [roomId, updateLiveRoom]);
 
-  // Local mic monitor toggle
+  // Local mic monitor
   useEffect(() => {
     if (!monitorAudioRef.current) return;
     if (monitorOn && micOn && audioStreamRef.current) {
@@ -508,7 +551,7 @@ const LiveClassroom = () => {
     }
   }, [monitorOn, micOn]);
 
-  // Live audio level meter
+  // Audio meter
   useEffect(() => {
     if (!micOn || !audioStreamRef.current) {
       setAudioLevel(0);
@@ -542,7 +585,6 @@ const LiveClassroom = () => {
     };
   }, [micOn]);
 
-  // Cleanup all media tracks on unmount
   useEffect(() => {
     return () => {
       audioStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -550,6 +592,65 @@ const LiveClassroom = () => {
       screenStreamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  // Host Moderation Actions
+  const hostMuteParticipant = (target) => {
+    supaChannelRef.current?.send({
+      type: 'broadcast',
+      event: 'host_command',
+      payload: { command: 'mute', targetUserId: target.userId },
+    });
+    notify(`Mute request sent to ${target.name}.`);
+  };
+
+  const hostToggleCoHost = (target) => {
+    const next = coHosts.includes(target.userId)
+      ? coHosts.filter((id) => id !== target.userId)
+      : [...coHosts, target.userId];
+    updateLiveRoom(liveClass.id, (r) => ({ ...r, coHosts: next }));
+    supaChannelRef.current?.send({
+      type: 'broadcast',
+      event: 'host_command',
+      payload: { command: 'cohost_update', coHosts: next },
+    });
+    notify(
+      next.includes(target.userId)
+        ? `${target.name} promoted to Co-Host!`
+        : `${target.name} removed from Co-Host.`
+    );
+  };
+
+  const hostToggleScreenPerm = (target) => {
+    const granted = !screenAllowedIds.includes(target.userId);
+    const next = granted
+      ? [...screenAllowedIds, target.userId]
+      : screenAllowedIds.filter((id) => id !== target.userId);
+    updateLiveRoom(liveClass.id, (r) => ({ ...r, screenAllowedIds: next }));
+    supaChannelRef.current?.send({
+      type: 'broadcast',
+      event: 'host_command',
+      payload: {
+        command: 'screen_perm_update',
+        targetUserId: target.userId,
+        granted,
+        screenAllowedIds: next,
+      },
+    });
+    notify(
+      granted
+        ? `Allowed ${target.name} to share screen.`
+        : `Revoked screen share from ${target.name}.`
+    );
+  };
+
+  const unlockAllAudio = () => {
+    document.querySelectorAll('audio').forEach((el) => {
+      el.muted = false;
+      el.play?.().catch(() => {});
+    });
+    setAudioBlocked(false);
+    notify('Audio enabled!');
+  };
 
   const toggleCamera = async () => {
     if (camOn) {
@@ -572,25 +673,17 @@ const LiveClassroom = () => {
 
   const toggleMic = async () => {
     if (micOn) {
-      audioStreamRef.current?.getAudioTracks().forEach((t) => {
-        t.enabled = false;
-      });
+      audioStreamRef.current?.getAudioTracks().forEach((t) => { t.enabled = false; });
       setMicOn(false);
       await broadcastMediaUpdate({ micOn: false });
       return;
     }
     try {
       if (audioStreamRef.current && audioStreamRef.current.getAudioTracks().length > 0) {
-        audioStreamRef.current.getAudioTracks().forEach((t) => {
-          t.enabled = true;
-        });
+        audioStreamRef.current.getAudioTracks().forEach((t) => { t.enabled = true; });
       } else {
         const audioStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         });
         audioStreamRef.current = audioStream;
       }
@@ -603,6 +696,10 @@ const LiveClassroom = () => {
   };
 
   const toggleScreenShare = async () => {
+    if (!canShareScreen) {
+      notify('Only Host, Co-Host, or users with Screen Share permission can share.', 'error');
+      return;
+    }
     if (screenOn) {
       screenStreamRef.current?.getTracks().forEach((t) => t.stop());
       screenStreamRef.current = null;
@@ -622,7 +719,7 @@ const LiveClassroom = () => {
       setScreenOn(true);
       setStageMode('video');
       await broadcastMediaUpdate({ screenOn: true });
-      notify('Screen sharing started for all participants!');
+      notify('Screen sharing started!');
     } catch {
       notify('Screen share cancelled.', 'info');
     }
@@ -642,9 +739,7 @@ const LiveClassroom = () => {
     try {
       recordedChunksRef.current = [];
       const mr = new MediaRecorder(target, { mimeType: 'video/webm' });
-      mr.ondataavailable = (e) => {
-        if (e.data.size > 0) recordedChunksRef.current.push(e.data);
-      };
+      mr.ondataavailable = (e) => { if (e.data.size > 0) recordedChunksRef.current.push(e.data); };
       mr.onstop = () => {
         const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
         const url = URL.createObjectURL(blob);
@@ -722,10 +817,7 @@ const LiveClassroom = () => {
       text: chatInput.trim(),
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
-    updateLiveRoom(liveClass.id, (room) => ({
-      ...room,
-      chatMessages: [...(room.chatMessages || []), msg],
-    }));
+    updateLiveRoom(liveClass.id, (room) => ({ ...room, chatMessages: [...(room.chatMessages || []), msg] }));
     localBcRef.current?.postMessage({ roomId: liveClass.id, type: 'CHAT', payload: msg });
     supaChannelRef.current?.send({ type: 'broadcast', event: 'room_chat', payload: msg });
     setChatInput('');
@@ -737,10 +829,7 @@ const LiveClassroom = () => {
     updateLiveRoom(liveClass.id, (room) => {
       const cur = room.raisedHands || [];
       const exists = cur.some((h) => h.userId === myUserId);
-      return {
-        ...room,
-        raisedHands: exists ? cur.filter((h) => h.userId !== myUserId) : [...cur, payload],
-      };
+      return { ...room, raisedHands: exists ? cur.filter((h) => h.userId !== myUserId) : [...cur, payload] };
     });
     supaChannelRef.current?.send({ type: 'broadcast', event: 'room_hand', payload });
   };
@@ -774,9 +863,7 @@ const LiveClassroom = () => {
               ...p,
               options: p.options.map((opt) => {
                 const withoutMe = opt.votes.filter((uid) => uid !== myUserId);
-                return opt.id === optionId
-                  ? { ...opt, votes: [...withoutMe, myUserId] }
-                  : { ...opt, votes: withoutMe };
+                return opt.id === optionId ? { ...opt, votes: [...withoutMe, myUserId] } : { ...opt, votes: withoutMe };
               }),
             }
       ),
@@ -849,18 +936,32 @@ const LiveClassroom = () => {
     );
   }
 
-  // Merge self + all remote presence participants
   const remotePeers = presenceList
     .filter((p) => p.peerId !== myPeerId)
-    .map((p) => ({ ...p, stream: remoteStreamsRef.current[p.peerId] || null }));
+    .map((p) => ({
+      ...p,
+      effectiveRole: p.role === 'admin' ? 'admin' : coHosts.includes(p.userId) ? 'cohost' : 'student',
+      stream: remoteStreamsRef.current[p.peerId] || null,
+    }));
 
   const allParticipants = [
-    { peerId: myPeerId, userId: myUserId, name: myName, role: myRole, micOn, camOn, screenOn, isSelf: true },
+    {
+      peerId: myPeerId,
+      userId: myUserId,
+      name: myName,
+      role: myRole,
+      effectiveRole: isHost ? 'admin' : isCoHost ? 'cohost' : 'student',
+      micOn,
+      camOn,
+      screenOn,
+      isSelf: true,
+    },
     ...remotePeers,
   ];
 
-  // Spotlight any participant who is sharing their screen (or Host if no screen share)
   const screenSharerRemote = remotePeers.find((p) => p.screenOn);
+  const hasSpotlight = Boolean(screenOn || screenSharerRemote);
+
   const raisedHands = liveClass.raisedHands || [];
   const handRaised = raisedHands.some((h) => h.userId === myUserId);
   const chatMessages = liveClass.chatMessages || [];
@@ -868,7 +969,6 @@ const LiveClassroom = () => {
   const qaItems = liveClass.qaItems || [];
   const feedbacks = liveClass.feedbacks || [];
 
-  // Force reference so React re-renders when streamVersion updates
   void streamVersion;
 
   return (
@@ -886,12 +986,21 @@ const LiveClassroom = () => {
             <div className="lc-room-sub">
               {course?.title || 'VLSI Course'}
               {moduleObj ? ` · ${moduleObj.title}` : ''}
-              {' · '}{allParticipants.length} in room · {formatDuration(elapsed)}
+              {' · '}
+              <span style={{ color: wsConnected ? '#4ade80' : '#fbbf24' }}>
+                {wsConnected ? '● Connected' : '○ Connecting...'}
+              </span>
+              {' · '}{allParticipants.length} participant(s) · {formatDuration(elapsed)}
             </div>
           </div>
         </div>
 
         <div className="lc-header-right">
+          {audioBlocked && (
+            <button className="lms-btn lms-btn-sm lms-btn-success" onClick={unlockAllAudio}>
+              <FaVolumeUp /> Enable Audio
+            </button>
+          )}
           <button className={`lms-btn lms-btn-sm ${stageMode === 'video' ? 'lms-btn-primary' : ''}`} onClick={() => setStageMode('video')}>
             <FaVideo /> Stage
           </button>
@@ -913,7 +1022,7 @@ const LiveClassroom = () => {
         </div>
       </header>
 
-      {/* Main Grid */}
+      {/* Main Google Meet-Style Grid */}
       <div className="lc-body">
         <div className="lc-stage-col">
           {stageMode === 'whiteboard' ? (
@@ -941,8 +1050,8 @@ const LiveClassroom = () => {
               />
             </div>
           ) : (
-            <div className="lc-stage-grid-container">
-              {/* Spotlight shared screen (either local or remote!) */}
+            <div className={`lc-stage-grid-container ${hasSpotlight ? 'has-spotlight' : ''}`}>
+              {/* Spotlight shared screen — big center! */}
               {screenOn && (
                 <div className="lc-tile spotlight local-screen">
                   <video ref={localScreenVideoRef} autoPlay muted playsInline className="lc-tile-video" style={{ objectFit: 'contain' }} />
@@ -950,20 +1059,20 @@ const LiveClassroom = () => {
                 </div>
               )}
               {!screenOn && screenSharerRemote && (
-                <RemoteMediaTile peer={screenSharerRemote} isSpotlight />
+                <RemoteMediaTile peer={screenSharerRemote} isSpotlight onAudioBlocked={() => setAudioBlocked(true)} />
               )}
 
-              {/* Responsive Zoom-style Participant Video Grid */}
-              <div className={`lc-grid count-${Math.min(allParticipants.length, 4)}`}>
+              {/* Filmstrip when screen sharing (Host shrinks small!) OR equal grid otherwise */}
+              <div className={hasSpotlight ? 'lc-filmstrip' : `lc-grid count-${Math.min(allParticipants.length, 4)}`}>
                 {/* Self Tile */}
-                <div className={`lc-tile ${isHost ? 'host-tile' : ''}`}>
+                <div className={`lc-tile ${hasSpotlight ? 'compact' : ''} ${isHost || isCoHost ? 'host-tile' : ''}`}>
                   {camOn ? (
                     <video ref={localCamVideoRef} autoPlay muted playsInline className="lc-tile-video" style={{ objectFit: 'cover', transform: 'scaleX(-1)' }} />
                   ) : (
                     <div className="lc-tile-avatar-wrap">
-                      <div className="lc-tile-avatar">{myName.charAt(0).toUpperCase()}</div>
+                      <div className={`lc-tile-avatar ${hasSpotlight ? 'sm' : ''}`}>{myName.charAt(0).toUpperCase()}</div>
                       <div className="lc-tile-name-center">{myName} (You)</div>
-                      {micOn && (
+                      {micOn && !hasSpotlight && (
                         <div className="lc-audio-meter" style={{ width: 110, marginTop: 8 }}>
                           <div className="lc-audio-fill" style={{ width: `${audioLevel}%` }} />
                         </div>
@@ -973,20 +1082,25 @@ const LiveClassroom = () => {
                   <div className="lc-tile-label">
                     <span>
                       {micOn ? <FaMicrophone style={{ marginRight: 5, color: '#4ade80' }} /> : <FaMicrophoneSlash style={{ marginRight: 5, color: '#f87171' }} />}
-                      {myName} (You){isHost ? ' · Host' : ''}
+                      {myName} (You){isHost ? ' · Host' : isCoHost ? ' · Co-Host' : ''}
                     </span>
                   </div>
                 </div>
 
-                {/* Every Remote Participant Tile (live video/audio!) */}
+                {/* All Remote Participant Tiles */}
                 {remotePeers.map((peer) => (
-                  <RemoteMediaTile key={peer.peerId} peer={peer} />
+                  <RemoteMediaTile
+                    key={peer.peerId}
+                    peer={peer}
+                    compact={hasSpotlight}
+                    onAudioBlocked={() => setAudioBlocked(true)}
+                  />
                 ))}
               </div>
             </div>
           )}
 
-          {/* Bottom Control Dock */}
+          {/* Bottom Google Meet Control Dock */}
           <div className="lc-dock">
             <button className={`lc-dock-btn ${micOn ? 'active' : ''}`} onClick={toggleMic}>
               {micOn ? <FaMicrophone /> : <FaMicrophoneSlash />}
@@ -1009,9 +1123,13 @@ const LiveClassroom = () => {
               {camOn ? <FaVideo /> : <FaVideoSlash />}
               <span>{camOn ? 'Stop Cam' : 'Camera'}</span>
             </button>
-            <button className={`lc-dock-btn ${screenOn ? 'active' : ''}`} onClick={toggleScreenShare}>
-              <FaDesktop />
-              <span>{screenOn ? 'Stop Share' : 'Share Screen'}</span>
+            <button
+              className={`lc-dock-btn ${screenOn ? 'active' : ''} ${!canShareScreen ? 'locked' : ''}`}
+              onClick={toggleScreenShare}
+              title={canShareScreen ? 'Share your screen' : 'Locked — Ask Host for Screen Share permission'}
+            >
+              {canShareScreen ? <FaDesktop /> : <FaLock />}
+              <span>{screenOn ? 'Stop Share' : canShareScreen ? 'Share Screen' : 'Locked'}</span>
             </button>
             <button className={`lc-dock-btn ${handRaised ? 'hand-active' : ''}`} onClick={toggleHand}>
               <FaHandPaper />
@@ -1086,24 +1204,63 @@ const LiveClassroom = () => {
               </div>
             )}
 
+            {/* Numbered Participants List (1, 2, 3, 4...) with Host Controls */}
             {sideTab === 'participants' && (
               <div className="lc-scroll-list">
-                <div className="lc-section-label">In This Room ({allParticipants.length})</div>
-                {allParticipants.map((p) => (
-                  <div key={p.peerId} className="lc-list-card">
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      <strong>{p.name}{p.isSelf ? ' (You)' : ''}</strong>
-                      <div style={{ display: 'flex', gap: 8, fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                        <span>{p.micOn ? 'Mic ON' : 'Muted'}</span>
-                        <span>{p.camOn ? 'Cam ON' : 'Cam OFF'}</span>
-                        {p.screenOn && <span style={{ color: '#ffca28' }}>Sharing Screen</span>}
+                <div className="lc-section-label">Participants ({allParticipants.length})</div>
+                {allParticipants.map((p, index) => {
+                  const hasScreenPerm =
+                    p.role === 'admin' ||
+                    coHosts.includes(p.userId) ||
+                    screenAllowedIds.includes(p.userId);
+                  return (
+                    <div key={p.peerId} className="lc-list-card" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span className="lc-serial-num">{index + 1}</span>
+                          <div>
+                            <strong style={{ fontSize: '0.88rem' }}>{p.name}{p.isSelf ? ' (You)' : ''}</strong>
+                            <div style={{ display: 'flex', gap: 8, fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                              <span style={{ color: p.micOn ? '#4ade80' : '#f87171' }}>{p.micOn ? 'Mic ON' : 'Muted'}</span>
+                              <span>{p.camOn ? 'Cam ON' : 'Cam OFF'}</span>
+                              {p.screenOn && <span style={{ color: '#ffca28' }}>Sharing</span>}
+                            </div>
+                          </div>
+                        </div>
+                        <span className={`lms-badge ${p.role === 'admin' ? 'gold' : p.effectiveRole === 'cohost' ? 'green' : 'blue'}`}>
+                          {p.role === 'admin' ? 'Host' : p.effectiveRole === 'cohost' ? 'Co-Host' : 'Student'}
+                        </span>
                       </div>
+
+                      {/* Host Moderation Controls */}
+                      {isHost && !p.isSelf && p.role !== 'admin' && (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                          <button
+                            className="lms-btn lms-btn-sm"
+                            onClick={() => hostMuteParticipant(p)}
+                            title="Mute this participant"
+                          >
+                            <FaMicrophoneSlash /> Mute
+                          </button>
+                          <button
+                            className={`lms-btn lms-btn-sm ${coHosts.includes(p.userId) ? 'lms-btn-success' : ''}`}
+                            onClick={() => hostToggleCoHost(p)}
+                            title="Promote or remove Co-Host"
+                          >
+                            <FaUserShield /> {coHosts.includes(p.userId) ? 'Co-Host ✓' : 'Make Co-Host'}
+                          </button>
+                          <button
+                            className={`lms-btn lms-btn-sm ${hasScreenPerm ? 'lms-btn-outline' : ''}`}
+                            onClick={() => hostToggleScreenPerm(p)}
+                            title="Allow or revoke Screen Share permission"
+                          >
+                            {hasScreenPerm ? <><FaUnlock /> Screen OK</> : <><FaLock /> Allow Screen</>}
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <span className={`lms-badge ${p.role === 'admin' ? 'gold' : 'blue'}`}>
-                      {p.role === 'admin' ? 'Host' : 'Student'}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
 
                 <div className="lc-section-label" style={{ marginTop: 14 }}>
                   Raised Hands ({raisedHands.length})
