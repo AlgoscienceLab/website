@@ -707,6 +707,21 @@ export const StudentLiveClasses = () => {
   const { data, currentUser } = useLMS();
   const enrolledIds = data.enrollments.filter((e) => e.studentId === currentUser.id).map((e) => e.courseId);
   const sessions = data.liveClasses.filter((l) => enrolledIds.includes(l.courseId));
+  const [recordingSession, setRecordingSession] = useState(null);
+
+  const canStudentJoin = (session) => {
+    if (session.status === 'live') return true;
+    if (session.status === 'completed' || session.status === 'cancelled') return false;
+    // Scheduled: open once scheduled date & time arrives
+    if (session.status === 'scheduled' && session.date) {
+      const timeStr = session.time || '00:00';
+      const target = new Date(`${session.date}T${timeStr}`);
+      if (!isNaN(target.getTime())) {
+        return Date.now() >= target.getTime();
+      }
+    }
+    return false;
+  };
 
   return (
     <div className="lms-panel">
@@ -721,28 +736,100 @@ export const StudentLiveClasses = () => {
         <div className="lms-table-wrap">
           <table className="lms-table">
             <thead>
-              <tr><th>Title</th><th>Date / Time</th><th>Status</th><th>Action</th></tr>
+              <tr><th>Title</th><th>Schedule</th><th>Status</th><th>Action</th></tr>
             </thead>
             <tbody>
-              {sessions.map((l) => (
-                <tr key={l.id}>
-                  <td><strong>{l.title}</strong></td>
-                  <td>{l.date || 'TBA'} · {l.time || 'TBA'}</td>
-                  <td><span className={`lms-badge ${l.status === 'live' ? 'red' : 'gold'}`}>{l.status}</span></td>
-                  <td>
-                    <button
-                      className="lms-btn lms-btn-primary lms-btn-sm"
-                      onClick={() => navigate(`/live/${l.id}`)}
-                    >
-                      <FaVideo /> Join Live Room
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {sessions.map((l) => {
+                const joinable = canStudentJoin(l);
+                const badgeClass =
+                  l.status === 'live'
+                    ? 'red'
+                    : l.status === 'completed'
+                    ? 'green'
+                    : l.status === 'cancelled'
+                    ? 'gray'
+                    : 'gold';
+
+                return (
+                  <tr key={l.id}>
+                    <td>
+                      <strong>{l.title}</strong>
+                      {l.notes && (
+                        <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                          {l.notes.slice(0, 60)}
+                        </div>
+                      )}
+                    </td>
+                    <td>{l.date || 'TBA'} · {l.time || 'TBA'}</td>
+                    <td>
+                      <span className={`lms-badge ${badgeClass}`}>
+                        {l.status === 'live'
+                          ? 'LIVE NOW'
+                          : l.status === 'completed'
+                          ? 'COMPLETED'
+                          : l.status === 'cancelled'
+                          ? 'CANCELLED'
+                          : 'SCHEDULED'}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {joinable && (
+                          <button
+                            className="lms-btn lms-btn-primary lms-btn-sm"
+                            onClick={() => navigate(`/live/${l.id}`)}
+                          >
+                            <FaVideo /> Join Live Room
+                          </button>
+                        )}
+                        {l.status === 'scheduled' && !joinable && (
+                          <span className="lms-badge gray">Opens at Scheduled Time</span>
+                        )}
+                        {l.status === 'completed' && !l.recordingUrl && (
+                          <span className="lms-badge green">Class Completed</span>
+                        )}
+                        {l.status === 'cancelled' && (
+                          <span className="lms-badge red">Cancelled</span>
+                        )}
+                        {l.recordingUrl && (
+                          <button
+                            className="lms-btn lms-btn-outline lms-btn-sm"
+                            onClick={() => setRecordingSession(l)}
+                          >
+                            <FaPlayCircle /> Watch Recording
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
+
+      {/* Recording Player Modal (uses SecureVideoPlayer for unlisted YouTube links!) */}
+      <Modal
+        open={Boolean(recordingSession)}
+        onClose={() => setRecordingSession(null)}
+        title={`Recording · ${recordingSession?.title || ''}`}
+        size="large"
+        footer={
+          <button className="lms-btn lms-btn-primary" onClick={() => setRecordingSession(null)}>
+            Close
+          </button>
+        }
+      >
+        {recordingSession && (
+          <div className="lms-player-stage">
+            <SecureVideoPlayer
+              url={recordingSession.recordingUrl}
+              title={recordingSession.title}
+            />
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

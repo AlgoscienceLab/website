@@ -952,6 +952,56 @@ const LiveClassroom = () => {
     );
   }
 
+  // Block students from entering Completed / Cancelled / Future Scheduled rooms directly via URL
+  if (!isHost && (liveClass.status === 'completed' || liveClass.status === 'cancelled')) {
+    return (
+      <div className="lc-shell" style={{ alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14, padding: 24, textAlign: 'center' }}>
+        <span className={`lms-badge ${liveClass.status === 'completed' ? 'green' : 'red'}`} style={{ fontSize: '0.9rem', padding: '6px 16px' }}>
+          {liveClass.status === 'completed' ? 'CLASS COMPLETED' : 'CLASS CANCELLED'}
+        </span>
+        <h2>{liveClass.title}</h2>
+        <p style={{ color: 'var(--text-secondary)', maxWidth: 460 }}>
+          {liveClass.status === 'completed'
+            ? 'This live class has already ended. You can no longer join the live room.'
+            : 'This live class has been cancelled by the instructor.'}
+        </p>
+        {liveClass.status === 'completed' && liveClass.recordingUrl && (
+          <a
+            href={liveClass.recordingUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="lms-btn lms-btn-outline"
+          >
+            Watch Class Recording
+          </a>
+        )}
+        <button className="lms-btn lms-btn-primary" onClick={() => navigate('/student')}>
+          Back to Student Panel
+        </button>
+      </div>
+    );
+  }
+
+  if (!isHost && liveClass.status === 'scheduled' && liveClass.date) {
+    const startTs = new Date(`${liveClass.date}T${liveClass.time || '00:00'}`).getTime();
+    if (!isNaN(startTs) && Date.now() < startTs) {
+      return (
+        <div className="lc-shell" style={{ alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14, padding: 24, textAlign: 'center' }}>
+          <span className="lms-badge gold" style={{ fontSize: '0.88rem', padding: '6px 16px' }}>
+            SCHEDULED
+          </span>
+          <h2>{liveClass.title}</h2>
+          <p style={{ color: 'var(--text-secondary)' }}>
+            This live class will open on <strong>{liveClass.date}</strong> at <strong>{liveClass.time || 'TBA'}</strong>.
+          </p>
+          <button className="lms-btn lms-btn-primary" onClick={() => navigate('/student')}>
+            Back to Student Panel
+          </button>
+        </div>
+      );
+    }
+  }
+
   const remotePeers = presenceList
     .filter((p) => p.peerId !== myPeerId)
     .map((p) => ({
