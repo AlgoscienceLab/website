@@ -847,29 +847,34 @@ export const LMSProvider = ({ children }) => {
   };
 
   const adminUpdateStudentPassword = async (studentId, email, newPassword) => {
-    const smtpApi = (import.meta.env.VITE_SMTP_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Supabase is not configured.' };
+    }
     try {
-      const resp = await fetch(`${smtpApi}/api/admin/update-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: studentId, email, password: newPassword }),
-      });
-      const json = await resp.json().catch(() => null);
-      if (resp.ok && json?.ok) {
-        addLog('UPDATE', 'Student Password', `Admin reset password for ${email}`);
+      const { data: fnData, error: fnError } = await supabase.functions.invoke(
+        'admin-update-password',
+        {
+          body: { userId: studentId, email, password: newPassword },
+        }
+      );
+      if (fnError) {
+        return {
+          ok: false,
+          error:
+            fnError.message?.includes('Failed to send') || fnError.message?.includes('not found')
+              ? 'Edge Function "admin-update-password" is not deployed yet in Supabase. Deploy supabase/functions/admin-update-password/index.ts in Supabase Dashboard → Edge Functions (no local server needed!).'
+              : fnError.message,
+        };
+      }
+      if (fnData?.ok) {
+        addLog('UPDATE', 'Student Password', `Admin updated password for ${email}`);
         notify('Password updated in Supabase Auth!', 'success');
         return { ok: true };
       }
-      if (json?.error) {
-        return { ok: false, error: json.error };
-      }
-    } catch {
-      // Backend server not running
+      return { ok: false, error: fnData?.error || 'Could not update password.' };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'Unexpected error calling Edge Function.' };
     }
-    return {
-      ok: false,
-      error: 'Start your admin backend server (npm run smtp) with SUPABASE_SERVICE_ROLE_KEY in .env to update passwords in Supabase Auth.',
-    };
   };
 
   const deleteStudent = (id) => {
