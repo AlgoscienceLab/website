@@ -124,9 +124,26 @@
     
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Google AdSense -->
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8933132852446057"
-     crossorigin="anonymous"></script>
+    <!-- Google AdSense (loaded safely on public pages only) -->
+    <script>
+      (function () {
+        var path = window.location.pathname || '';
+        if (
+          path.indexOf('/admin') === 0 ||
+          path.indexOf('/student') === 0 ||
+          path.indexOf('/live') === 0 ||
+          path.indexOf('/auth') === 0
+        ) {
+          return;
+        }
+        var s = document.createElement('script');
+        s.async = true;
+        s.crossOrigin = 'anonymous';
+        s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8933132852446057';
+        s.onerror = function () { /* blocked by client ad blocker */ };
+        document.head.appendChild(s);
+      })();
+    </script>
     
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-DTPNWDS6KL"></script>
