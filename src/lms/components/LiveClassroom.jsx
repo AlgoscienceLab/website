@@ -156,7 +156,9 @@ const LiveClassroom = () => {
   const localCamVideoRef = useRef(null);
   const localScreenVideoRef = useRef(null);
   const monitorAudioRef = useRef(null);
-  const audioStreamRef = useRef(null);
+  const audioStreamRef = useRef(null); // raw mic stream
+  const processedAudioRef = useRef(null); // noise-filtered stream sent over WebRTC
+  const audioCtxPipeRef = useRef(null);
   const camStreamRef = useRef(null);
   const screenStreamRef = useRef(null);
 
@@ -175,12 +177,18 @@ const LiveClassroom = () => {
   const [screenOn, setScreenOn] = useState(false);
   const [recording, setRecording] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
+  const [noiseCancelOn, setNoiseCancelOn] = useState(true);
   const [stageMode, setStageMode] = useState('video'); // video | whiteboard
   const [sideTab, setSideTab] = useState('participants'); // default open to show everyone!
-  const [elapsed, setElapsed] = useState(0);
+  const [elapsed, setElapsed] = useState(() => Number(liveClass?.pausedAtElapsed) || 0);
   const [wsConnected, setWsConnected] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [nowTick, setNowTick] = useState(Date.now());
+  const [showResumePrompt, setShowResumePrompt] = useState(() =>
+    Boolean(isHost && liveClass?.pausedAtElapsed && liveClass.pausedAtElapsed > 0)
+  );
+  const [hostPaused, setHostPaused] = useState(false);
 
   // Permissions controlled by Host (stored in live room state & synced live!)
   const coHosts = liveClass?.coHosts || [];
@@ -209,11 +217,16 @@ const LiveClassroom = () => {
   const [wbColor, setWbColor] = useState('#ffca28');
   const [wbSize, setWbSize] = useState(3);
 
-  // Timer
+  // Timer (pauses automatically when Host leaves or resume prompt is open)
   useEffect(() => {
-    const t = setInterval(() => setElapsed((s) => s + 1), 1000);
+    const t = setInterval(() => {
+      setNowTick(Date.now());
+      if (!hostPaused && !showResumePrompt) {
+        setElapsed((s) => s + 1);
+      }
+    }, 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [hostPaused, showResumePrompt]);
 
   useEffect(() => {
     if (liveClass?.classNotes !== undefined) setNotesDraft(liveClass.classNotes);
@@ -238,10 +251,52 @@ const LiveClassroom = () => {
     const videoTrack =
       screenStreamRef.current?.getVideoTracks()?.[0] ||
       camStreamRef.current?.getVideoTracks()?.[0];
-    const audioTrack = audioStreamRef.current?.getAudioTracks()?.[0];
+    // Prefer noise-cancelled Web Audio processed track for crystal clear full-duplex speech!
+    const audioTrack =
+      processedAudioRef.current?.getAudioTracks()?.[0] ||
+      audioStreamRef.current?.getAudioTracks()?.[0];
     if (videoTrack) tracks.push(videoTrack);
     if (audioTrack) tracks.push(audioTrack);
     return new MediaStream(tracks);
+  }, []);
+
+  // Build Web Audio Auto Noise Removal Pipeline (85Hz high-pass + 7.5kHz low-pass + compressor)
+  const buildNoiseFilteredStream = useCallback((rawStream) => {
+    try {
+      audioCtxPipeRef.current?.close?.();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx({ sampleRate: 48000 });
+      if (ctx.state === 'suspended') ctx.resume?.();
+      audioCtxPipeRef.current = ctx;
+
+      const source = ctx.createMediaStreamSource(rawStream);
+      const highpass = ctx.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.value = 85; // removes rumble / AC hum / wind
+
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.value = 7500; // removes high-frequency hiss
+
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -24;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 4;
+      compressor.attack.value = 0.005;
+      compressor.release.value = 0.15;
+
+      const dest = ctx.createMediaStreamDestination();
+      source.connect(highpass);
+      highpass.connect(lowpass);
+      lowpass.connect(compressor);
+      compressor.connect(dest);
+
+      processedAudioRef.current = dest.stream;
+      return dest.stream;
+    } catch {
+      processedAudioRef.current = rawStream;
+      return rawStream;
+    }
   }, []);
 
   const trackMyPresence = useCallback(
@@ -413,16 +468,33 @@ const LiveClassroom = () => {
           delete iceQueueRef.current[pid];
         }
       });
+
+      // Track whether a Host is currently inside the room (for Google Meet pause/resume)
+      if (!isHost) {
+        const hostOnline = list.some((p) => p.role === 'admin');
+        setHostPaused(!hostOnline);
+      }
     };
 
     ch.on('presence', { event: 'sync' }, syncPresence);
     ch.on('presence', { event: 'join' }, syncPresence);
     ch.on('presence', { event: 'leave' }, syncPresence);
 
-    // Host moderation commands (Mute, Co-Host, Screen Permission)
+    // Host moderation commands (Mute, Co-Host, Screen Permission, Pause/Resume)
     ch.on('broadcast', { event: 'host_command' }, ({ payload }) => {
       if (!payload) return;
-      if (payload.command === 'mute' && payload.targetUserId === myUserId) {
+      if (payload.command === 'host_left') {
+        if (!isHost) {
+          setHostPaused(true);
+          notify('Instructor paused the class. Waiting for Host to rejoin...', 'info');
+        }
+      } else if (payload.command === 'host_resumed') {
+        if (!isHost) {
+          setHostPaused(false);
+          if (typeof payload.elapsed === 'number') setElapsed(payload.elapsed);
+          notify('Instructor is back! Class resumed.', 'success');
+        }
+      } else if (payload.command === 'mute' && payload.targetUserId === myUserId) {
         applyForceMute();
       } else if (payload.command === 'cohost_update') {
         updateLiveRoom(roomId, (room) => ({ ...room, coHosts: payload.coHosts || [] }));
@@ -567,7 +639,7 @@ const LiveClassroom = () => {
     }
   }, [monitorOn, micOn]);
 
-  // Audio meter
+  // Stable Smoothed Audio Meter (updates every 220ms — NO flickering percentage!)
   useEffect(() => {
     if (!micOn || !audioStreamRef.current) {
       setAudioLevel(0);
@@ -575,34 +647,38 @@ const LiveClassroom = () => {
     }
     const tracks = audioStreamRef.current.getAudioTracks();
     if (!tracks.length) return;
-    let rafId;
     let ctx;
+    let smoothed = 0;
+    let intervalId;
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       if (ctx.state === 'suspended') ctx.resume?.();
       const src = ctx.createMediaStreamSource(audioStreamRef.current);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 64;
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.85;
       src.connect(analyser);
       const buf = new Uint8Array(analyser.frequencyBinCount);
-      const tick = () => {
+      intervalId = setInterval(() => {
         analyser.getByteFrequencyData(buf);
         const avg = buf.reduce((s, v) => s + v, 0) / buf.length;
-        setAudioLevel(Math.min(100, Math.round((avg / 100) * 100)));
-        rafId = requestAnimationFrame(tick);
-      };
-      tick();
+        const raw = Math.min(100, Math.round((avg / 90) * 100));
+        // Gentle exponential smoothing + noise floor deadzone
+        smoothed = smoothed * 0.65 + (raw < 6 ? 0 : raw) * 0.35;
+        setAudioLevel(Math.round(smoothed));
+      }, 220);
     } catch {
       // ignore
     }
     return () => {
-      cancelAnimationFrame(rafId);
+      clearInterval(intervalId);
       ctx?.close?.();
     };
   }, [micOn]);
 
   useEffect(() => {
     return () => {
+      audioCtxPipeRef.current?.close?.();
       audioStreamRef.current?.getTracks().forEach((t) => t.stop());
       camStreamRef.current?.getTracks().forEach((t) => t.stop());
       screenStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -690,6 +766,7 @@ const LiveClassroom = () => {
   const toggleMic = async () => {
     if (micOn) {
       audioStreamRef.current?.getAudioTracks().forEach((t) => { t.enabled = false; });
+      processedAudioRef.current?.getAudioTracks().forEach((t) => { t.enabled = false; });
       setMicOn(false);
       await broadcastMediaUpdate({ micOn: false });
       return;
@@ -697,15 +774,27 @@ const LiveClassroom = () => {
     try {
       if (audioStreamRef.current && audioStreamRef.current.getAudioTracks().length > 0) {
         audioStreamRef.current.getAudioTracks().forEach((t) => { t.enabled = true; });
+        processedAudioRef.current?.getAudioTracks().forEach((t) => { t.enabled = true; });
       } else {
         const audioStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          audio: {
+            echoCancellation: { ideal: true },
+            noiseSuppression: { ideal: true },
+            autoGainControl: { ideal: true },
+            channelCount: 1,
+            sampleRate: 48000,
+          },
         });
         audioStreamRef.current = audioStream;
+        if (noiseCancelOn) {
+          buildNoiseFilteredStream(audioStream);
+        } else {
+          processedAudioRef.current = audioStream;
+        }
       }
       setMicOn(true);
       await broadcastMediaUpdate({ micOn: true });
-      notify('Microphone is LIVE!', 'success');
+      notify('Microphone ON (Auto Noise Cancellation active)', 'success');
     } catch {
       notify('Microphone permission denied or no mic detected.', 'error');
     }
@@ -927,12 +1016,22 @@ const LiveClassroom = () => {
   };
 
   const leaveRoom = useCallback(() => {
+    if (isHost && liveClass) {
+      // Save exact elapsed time & notify all students that Host paused the class!
+      updateLiveRoom(liveClass.id, (r) => ({ ...r, pausedAtElapsed: elapsed }));
+      supaChannelRef.current?.send({
+        type: 'broadcast',
+        event: 'host_command',
+        payload: { command: 'host_left', elapsed },
+      });
+    }
+    audioCtxPipeRef.current?.close?.();
     audioStreamRef.current?.getTracks().forEach((t) => t.stop());
     camStreamRef.current?.getTracks().forEach((t) => t.stop());
     screenStreamRef.current?.getTracks().forEach((t) => t.stop());
     Object.values(peersRef.current).forEach((pc) => pc.close());
     navigate(isHost ? '/admin' : '/student');
-  }, [isHost, navigate]);
+  }, [isHost, liveClass, elapsed, updateLiveRoom, navigate]);
 
   const formatDuration = (s) => {
     const h = Math.floor(s / 3600);
@@ -984,15 +1083,34 @@ const LiveClassroom = () => {
 
   if (!isHost && liveClass.status === 'scheduled' && liveClass.date) {
     const startTs = new Date(`${liveClass.date}T${liveClass.time || '00:00'}`).getTime();
-    if (!isNaN(startTs) && Date.now() < startTs) {
+    const diffMs = startTs - nowTick;
+    if (!isNaN(startTs) && diffMs > 0) {
+      const totalSec = Math.floor(diffMs / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hrs = Math.floor((totalSec % 86400) / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
       return (
-        <div className="lc-shell" style={{ alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14, padding: 24, textAlign: 'center' }}>
+        <div className="lc-shell" style={{ alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 18, padding: 24, textAlign: 'center' }}>
           <span className="lms-badge gold" style={{ fontSize: '0.88rem', padding: '6px 16px' }}>
-            SCHEDULED
+            SCHEDULED · STARTS SOON
           </span>
           <h2>{liveClass.title}</h2>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+            {[
+              { label: 'DAYS', val: String(days).padStart(2, '0') },
+              { label: 'HOURS', val: String(hrs).padStart(2, '0') },
+              { label: 'MIN', val: String(mins).padStart(2, '0') },
+              { label: 'SEC', val: String(secs).padStart(2, '0') },
+            ].map((b) => (
+              <div key={b.label} style={{ minWidth: 74, padding: '14px 16px', borderRadius: 12, background: 'rgba(212,175,55,0.12)', border: '1px solid rgba(212,175,55,0.4)' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.65rem', fontWeight: 700, color: '#ffe082' }}>{b.val}</div>
+                <div style={{ fontSize: '0.66rem', letterSpacing: '0.12em', color: 'var(--text-muted)' }}>{b.label}</div>
+              </div>
+            ))}
+          </div>
           <p style={{ color: 'var(--text-secondary)' }}>
-            This live class will open on <strong>{liveClass.date}</strong> at <strong>{liveClass.time || 'TBA'}</strong>.
+            Scheduled for <strong>{liveClass.date}</strong> at <strong>{liveClass.time || 'TBA'}</strong>. This room unlocks automatically at zero.
           </p>
           <button className="lms-btn lms-btn-primary" onClick={() => navigate('/student')}>
             Back to Student Panel
@@ -1040,6 +1158,60 @@ const LiveClassroom = () => {
   return (
     <div className="lc-shell">
       <audio ref={monitorAudioRef} autoPlay playsInline />
+
+      {/* Host Resume / Restart Prompt (when Host rejoins a paused class) */}
+      {isHost && showResumePrompt && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 2500, background: 'rgba(5,7,9,0.88)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div className="lms-panel" style={{ maxWidth: 460, textAlign: 'center', borderColor: 'rgba(212,175,55,0.45)' }}>
+            <h3 style={{ marginBottom: 8 }}>Resume Previous Live Session?</h3>
+            <p style={{ color: 'var(--text-secondary)', marginBottom: 18 }}>
+              This class was paused at <strong style={{ color: '#ffe082', fontFamily: 'var(--font-mono)' }}>{formatDuration(elapsed)}</strong>. Would you like to continue from where you left off or restart from 00:00?
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button
+                className="lms-btn lms-btn-primary"
+                onClick={() => {
+                  setShowResumePrompt(false);
+                  supaChannelRef.current?.send({
+                    type: 'broadcast',
+                    event: 'host_command',
+                    payload: { command: 'host_resumed', elapsed },
+                  });
+                }}
+              >
+                Resume from {formatDuration(elapsed)}
+              </button>
+              <button
+                className="lms-btn lms-btn-outline"
+                onClick={() => {
+                  setElapsed(0);
+                  updateLiveRoom(liveClass.id, (r) => ({ ...r, pausedAtElapsed: 0 }));
+                  setShowResumePrompt(false);
+                  supaChannelRef.current?.send({
+                    type: 'broadcast',
+                    event: 'host_command',
+                    payload: { command: 'host_resumed', elapsed: 0 },
+                  });
+                }}
+              >
+                Restart from 00:00
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Student Waiting Overlay when Host temporarily leaves */}
+      {!isHost && hostPaused && (
+        <div style={{ position: 'fixed', inset: 58, zIndex: 1400, background: 'rgba(7,9,14,0.92)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14, padding: 24, textAlign: 'center' }}>
+          <span className="lms-badge amber" style={{ fontSize: '0.86rem', padding: '6px 14px' }}>CLASS PAUSED</span>
+          <h2>Waiting for Instructor to Rejoin</h2>
+          <p style={{ color: 'var(--text-secondary)', maxWidth: 420 }}>
+            The host temporarily left the classroom. The session will automatically resume right where it left off once the instructor returns.
+          </p>
+          <button className="lms-btn lms-btn-outline" onClick={leaveRoom}>Leave Room</button>
+        </div>
+      )}
 
       {/* Top Header */}
       <header className="lc-header">
@@ -1170,7 +1342,18 @@ const LiveClassroom = () => {
           <div className="lc-dock">
             <button className={`lc-dock-btn ${micOn ? 'active' : ''}`} onClick={toggleMic}>
               {micOn ? <FaMicrophone /> : <FaMicrophoneSlash />}
-              <span>{micOn ? `Mic (${audioLevel}%)` : 'Mic'}</span>
+              <span>{micOn ? 'Mic ON' : 'Mic'}</span>
+            </button>
+            <button
+              className={`lc-dock-btn ${noiseCancelOn ? 'active' : ''}`}
+              onClick={() => {
+                setNoiseCancelOn((v) => !v);
+                notify(!noiseCancelOn ? 'Auto Noise Cancellation enabled' : 'Auto Noise Cancellation disabled', 'info');
+              }}
+              title="Toggle Auto Noise Cancellation"
+            >
+              <FaVolumeUp />
+              <span>{noiseCancelOn ? 'NC ON' : 'NC OFF'}</span>
             </button>
             <button
               className={`lc-dock-btn ${monitorOn ? 'active' : ''}`}
