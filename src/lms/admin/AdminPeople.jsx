@@ -380,66 +380,6 @@ export const AdminInstructors = () => {
         </div>
       )}
       <Modal
-        open={Boolean(pwModal)}
-        onClose={() => setPwModal(null)}
-        title={`Update Password · ${pwModal?.name || ''}`}
-        footer={
-          <>
-            <button className="lms-btn" onClick={() => setPwModal(null)}>Cancel</button>
-            <button
-              className="lms-btn lms-btn-primary"
-              disabled={pwSaving}
-              onClick={handleUpdatePassword}
-            >
-              {pwSaving ? 'Updating...' : 'Update Password'}
-            </button>
-          </>
-        }
-      >
-        {pwModal && (
-          <form onSubmit={handleUpdatePassword} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-              Email: <strong style={{ color: 'var(--gold-300)' }}>{pwModal.email}</strong>
-            </div>
-            <div className="lms-demo-hint" style={{ marginTop: 0 }}>
-              For security, existing passwords are encrypted (hashed) in Supabase Auth and cannot be viewed in plaintext. Set a new password below to update it directly.
-            </div>
-            {pwError && <div className="lms-error-banner">{pwError}</div>}
-            <div className="lms-field">
-              <label>New Password *</label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  className="lms-input"
-                  type={showNewPw ? 'text' : 'password'}
-                  required
-                  style={{ paddingRight: 42 }}
-                  placeholder="Enter new password (min 6 chars)"
-                  value={newPw}
-                  onChange={(e) => setNewPw(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNewPw((v) => !v)}
-                  style={{
-                    position: 'absolute',
-                    right: 12,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {showNewPw ? <FaEyeSlash /> : <FaEye />}
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
-      </Modal>
-
-      <Modal
         open={open}
         onClose={() => setOpen(false)}
         title="Add Instructor"
@@ -542,66 +482,6 @@ export const AdminBatches = () => {
           </table>
         </div>
       )}
-
-      <Modal
-        open={Boolean(pwModal)}
-        onClose={() => setPwModal(null)}
-        title={`Update Password · ${pwModal?.name || ''}`}
-        footer={
-          <>
-            <button className="lms-btn" onClick={() => setPwModal(null)}>Cancel</button>
-            <button
-              className="lms-btn lms-btn-primary"
-              disabled={pwSaving}
-              onClick={handleUpdatePassword}
-            >
-              {pwSaving ? 'Updating...' : 'Update Password'}
-            </button>
-          </>
-        }
-      >
-        {pwModal && (
-          <form onSubmit={handleUpdatePassword} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-              Email: <strong style={{ color: 'var(--gold-300)' }}>{pwModal.email}</strong>
-            </div>
-            <div className="lms-demo-hint" style={{ marginTop: 0 }}>
-              For security, existing passwords are encrypted (hashed) in Supabase Auth and cannot be viewed in plaintext. Set a new password below to update it directly.
-            </div>
-            {pwError && <div className="lms-error-banner">{pwError}</div>}
-            <div className="lms-field">
-              <label>New Password *</label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  className="lms-input"
-                  type={showNewPw ? 'text' : 'password'}
-                  required
-                  style={{ paddingRight: 42 }}
-                  placeholder="Enter new password (min 6 chars)"
-                  value={newPw}
-                  onChange={(e) => setNewPw(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNewPw((v) => !v)}
-                  style={{
-                    position: 'absolute',
-                    right: 12,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {showNewPw ? <FaEyeSlash /> : <FaEye />}
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
-      </Modal>
 
       <Modal
         open={open}
@@ -724,66 +604,6 @@ export const AdminEnrollments = () => {
           </table>
         </div>
       )}
-
-      <Modal
-        open={Boolean(pwModal)}
-        onClose={() => setPwModal(null)}
-        title={`Update Password · ${pwModal?.name || ''}`}
-        footer={
-          <>
-            <button className="lms-btn" onClick={() => setPwModal(null)}>Cancel</button>
-            <button
-              className="lms-btn lms-btn-primary"
-              disabled={pwSaving}
-              onClick={handleUpdatePassword}
-            >
-              {pwSaving ? 'Updating...' : 'Update Password'}
-            </button>
-          </>
-        }
-      >
-        {pwModal && (
-          <form onSubmit={handleUpdatePassword} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-              Email: <strong style={{ color: 'var(--gold-300)' }}>{pwModal.email}</strong>
-            </div>
-            <div className="lms-demo-hint" style={{ marginTop: 0 }}>
-              For security, existing passwords are encrypted (hashed) in Supabase Auth and cannot be viewed in plaintext. Set a new password below to update it directly.
-            </div>
-            {pwError && <div className="lms-error-banner">{pwError}</div>}
-            <div className="lms-field">
-              <label>New Password *</label>
-              <div style={{ position: 'relative' }}>
-                <input
-                  className="lms-input"
-                  type={showNewPw ? 'text' : 'password'}
-                  required
-                  style={{ paddingRight: 42 }}
-                  placeholder="Enter new password (min 6 chars)"
-                  value={newPw}
-                  onChange={(e) => setNewPw(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNewPw((v) => !v)}
-                  style={{
-                    position: 'absolute',
-                    right: 12,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {showNewPw ? <FaEyeSlash /> : <FaEye />}
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
-      </Modal>
 
       <Modal
         open={open}
