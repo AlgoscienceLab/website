@@ -514,10 +514,12 @@ export const LMSProvider = ({ children }) => {
       return { ok: false, error: 'Supabase is not configured. Check .env file.' };
     }
     try {
+      const siteUrl = (import.meta.env.VITE_SITE_URL || 'https://algosciencelab.vercel.app').replace(/\/$/, '');
       const { data: res, error } = await supabase.auth.signUp({
         email: emailLower,
         password: payload.password,
         options: {
+          emailRedirectTo: `${siteUrl}/auth?mode=student-login`,
           data: {
             name: payload.name.trim(),
             role: 'student',
@@ -592,7 +594,8 @@ export const LMSProvider = ({ children }) => {
       return { ok: false, error: 'Supabase is not configured.' };
     }
     try {
-      const redirectTo = `${window.location.origin}/auth?mode=reset-password`;
+      const siteUrl = (import.meta.env.VITE_SITE_URL || 'https://algosciencelab.vercel.app').replace(/\/$/, '');
+      const redirectTo = `${siteUrl}/auth?mode=reset-password`;
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
         redirectTo,
       });

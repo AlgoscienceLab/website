@@ -1,13 +1,4 @@
-{  "redirects": [
-    {
-      "source": "\/(.*)",
-      "has": [
-        { "type": "host", "value": "algosciencelab.vercel.app" }
-      ],
-      "destination": "https://algosciencelab.com/$1",
-      "permanent": true
-    }
-  ],
+{
   "headers": [
     {
       "source": "\/(.*)",
@@ -16,7 +7,8 @@
         { "key": "Referrer-Policy", "value": "no-referrer-when-downgrade" }
       ]
     }
-  ],  "rewrites": [
+  ],
+  "rewrites": [
     {
       "source": "/(.*)",
       "destination": "/index.html"
