@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   FaPlus,
   FaSearch,
+  FaEdit,
   FaTrash,
   FaUserGraduate,
   FaChalkboardTeacher,
@@ -321,23 +322,58 @@ export const AdminStudents = () => {
   );
 };
 
-export const AdminInstructors = () => {
-  const { data, addInstructor, deleteInstructor } = useLMS();
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', phone: '', specialization: '', experience: '', bio: '' });
+const emptyInstructorForm = {
+  name: '',
+  email: '',
+  phone: '',
+  specialization: '',
+  experience: '',
+  bio: '',
+};
 
-  const handleAdd = (e) => {
+export const AdminInstructors = () => {
+  const { data, addInstructor, updateInstructor, deleteInstructor } = useLMS();
+  const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(emptyInstructorForm);
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm(emptyInstructorForm);
+    setOpen(true);
+  };
+
+  const openEdit = (inst) => {
+    setEditingId(inst.id);
+    setForm({
+      name: inst.name || '',
+      email: inst.email || '',
+      phone: inst.phone || '',
+      specialization: inst.specialization || '',
+      experience: inst.experience || '',
+      bio: inst.bio || '',
+    });
+    setOpen(true);
+  };
+
+  const handleSave = (e) => {
     e.preventDefault();
-    addInstructor(form);
+    if (!form.name.trim()) return;
+    if (editingId) {
+      updateInstructor(editingId, form);
+    } else {
+      addInstructor(form);
+    }
     setOpen(false);
-    setForm({ name: '', email: '', phone: '', specialization: '', experience: '', bio: '' });
+    setEditingId(null);
+    setForm(emptyInstructorForm);
   };
 
   return (
     <div className="lms-panel">
       <div className="lms-panel-header">
         <h3>Instructors & VLSI Mentors</h3>
-        <button className="lms-btn lms-btn-primary" onClick={() => setOpen(true)}>
+        <button className="lms-btn lms-btn-primary" onClick={openCreate}>
           <FaPlus /> Add Instructor
         </button>
       </div>
@@ -347,7 +383,7 @@ export const AdminInstructors = () => {
           title="No instructors added yet"
           description="Add silicon engineers and mentors to assign them to courses and batches."
           actionLabel="Add Instructor"
-          onAction={() => setOpen(true)}
+          onAction={openCreate}
         />
       ) : (
         <div className="lms-table-wrap">
@@ -357,7 +393,7 @@ export const AdminInstructors = () => {
                 <th>Name</th>
                 <th>Specialization</th>
                 <th>Experience</th>
-                <th>Email</th>
+                <th>Email / Phone</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -367,11 +403,29 @@ export const AdminInstructors = () => {
                   <td><strong>{i.name}</strong></td>
                   <td><span className="lms-badge gold">{i.specialization || 'VLSI'}</span></td>
                   <td>{i.experience || '—'}</td>
-                  <td>{i.email || '—'}</td>
                   <td>
-                    <button className="lms-icon-btn danger" onClick={() => deleteInstructor(i.id)}>
-                      <FaTrash />
-                    </button>
+                    <div>{i.email || '—'}</div>
+                    {i.phone && (
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{i.phone}</div>
+                    )}
+                  </td>
+                  <td>
+                    <div className="lms-actions-cell">
+                      <button
+                        className="lms-icon-btn"
+                        onClick={() => openEdit(i)}
+                        title="Edit Instructor"
+                      >
+                        <FaEdit />
+                      </button>
+                      <button
+                        className="lms-icon-btn danger"
+                        onClick={() => deleteInstructor(i.id)}
+                        title="Delete Instructor"
+                      >
+                        <FaTrash />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -381,16 +435,29 @@ export const AdminInstructors = () => {
       )}
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
-        title="Add Instructor"
+        onClose={() => {
+          setOpen(false);
+          setEditingId(null);
+        }}
+        title={editingId ? 'Edit Instructor' : 'Add Instructor'}
         footer={
           <>
-            <button className="lms-btn" onClick={() => setOpen(false)}>Cancel</button>
-            <button className="lms-btn lms-btn-primary" onClick={handleAdd}>Save</button>
+            <button
+              className="lms-btn"
+              onClick={() => {
+                setOpen(false);
+                setEditingId(null);
+              }}
+            >
+              Cancel
+            </button>
+            <button className="lms-btn lms-btn-primary" onClick={handleSave}>
+              {editingId ? 'Save Changes' : 'Save'}
+            </button>
           </>
         }
       >
-        <form onSubmit={handleAdd} className="lms-form-grid">
+        <form onSubmit={handleSave} className="lms-form-grid">
           <div className="lms-field">
             <label>Name *</label>
             <input className="lms-input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -400,10 +467,14 @@ export const AdminInstructors = () => {
             <input className="lms-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
           <div className="lms-field">
+            <label>Phone</label>
+            <input className="lms-input" placeholder="+880 1..." value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          </div>
+          <div className="lms-field">
             <label>Specialization</label>
             <input className="lms-input" placeholder="e.g. Physical Design / STA" value={form.specialization} onChange={(e) => setForm({ ...form, specialization: e.target.value })} />
           </div>
-          <div className="lms-field">
+          <div className="lms-field full">
             <label>Experience</label>
             <input className="lms-input" placeholder="e.g. 6 Years" value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })} />
           </div>
