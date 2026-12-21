@@ -1,0 +1,10 @@
+project_id = "algosciencelab"
+
+[auth]
+site_url = "https://algosciencelab.vercel.app"
+additional_redirect_urls = [
+  "https://algosciencelab.vercel.app",
+  "https://algosciencelab.vercel.app/**",
+  "https://algosciencelab.vercel.app/auth?mode=student-login",
+  "https://algosciencelab.vercel.app/auth?mode=reset-password"
+]
