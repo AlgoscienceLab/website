@@ -719,6 +719,23 @@ const LiveClassroom = () => {
     notify(`${target.name} has been banned from this live class.`, 'info');
   };
 
+  const hostUnbanParticipant = (userId) => {
+    const stuName =
+      data.students.find((s) => s.id === userId)?.name || userId;
+    const next = bannedUserIds.filter((id) => id !== userId);
+    updateLiveRoom(liveClass.id, (r) => ({ ...r, bannedUserIds: next }));
+    supaChannelRef.current?.send({
+      type: 'broadcast',
+      event: 'host_command',
+      payload: {
+        command: 'ban_update',
+        targetUserId: userId,
+        bannedUserIds: next,
+      },
+    });
+    notify(`${stuName} has been unbanned and can rejoin now.`, 'success');
+  };
+
   const unlockAllAudio = () => {
     document.querySelectorAll('audio, video').forEach((el) => {
       if (el.tagName === 'AUDIO') el.muted = false;
@@ -1566,6 +1583,32 @@ const LiveClassroom = () => {
                       )}
                     </div>
                   ))
+                )}
+
+                {isHost && bannedUserIds.length > 0 && (
+                  <>
+                    <div className="lc-section-label" style={{ marginTop: 14, color: '#f87171' }}>
+                      Banned Users ({bannedUserIds.length})
+                    </div>
+                    {bannedUserIds.map((uid) => {
+                      const stu = data.students.find((s) => s.id === uid);
+                      return (
+                        <div key={uid} className="lc-list-card" style={{ borderColor: 'rgba(239,68,68,0.3)' }}>
+                          <span style={{ fontSize: '0.86rem' }}>
+                            <FaBan color="#f87171" style={{ marginRight: 6 }} />
+                            {stu?.name || uid}
+                          </span>
+                          <button
+                            className="lms-btn lms-btn-sm lms-btn-success"
+                            onClick={() => hostUnbanParticipant(uid)}
+                            title="Allow this user to rejoin the live class"
+                          >
+                            <FaCheck /> Unban
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </>
                 )}
               </div>
             )}
