@@ -29,6 +29,10 @@ import {
   FaLock,
   FaUnlock,
   FaVolumeUp,
+  FaBan,
+  FaThLarge,
+  FaTh,
+  FaThumbtack,
 } from 'react-icons/fa';
 import { useLMS } from '../context/LMSContext';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
@@ -58,41 +62,63 @@ const ICE_SERVERS = {
 };
 
 // Always mounts video & unmuted audio element and binds MediaStream reliably
-const RemoteMediaTile = ({ peer, isSpotlight = false, compact = false, onAudioBlocked }) => {
+// Pass suppressVideo=true for a duplicate compact tile when the same peer is already spotlighted!
+const RemoteMediaTile = ({
+  peer,
+  isSpotlight = false,
+  compact = false,
+  suppressVideo = false,
+  pinned = false,
+  onClick,
+  onAudioBlocked,
+}) => {
   const videoRef = useRef(null);
   const audioRef = useRef(null);
   const stream = peer?.stream || null;
-  const hasVideo = Boolean(
-    stream && stream.getVideoTracks().some((t) => t.readyState === 'live' && t.enabled)
+  const hasVideoTrack = Boolean(
+    stream && stream.getVideoTracks().some((t) => t.readyState === 'live')
   );
-  const showVideo = hasVideo && (peer.camOn || peer.screenOn);
+  const showVideo = !suppressVideo && hasVideoTrack && (peer.camOn || peer.screenOn);
 
   useEffect(() => {
-    if (videoRef.current && stream) {
-      videoRef.current.srcObject = stream;
-      videoRef.current.play?.().catch(() => {});
+    const el = videoRef.current;
+    if (!el || !stream || !showVideo) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
     }
-  }, [stream, showVideo]);
+    el.muted = true;
+    el.playsInline = true;
+    const playNow = () => el.play?.().catch(() => {});
+    playNow();
+    el.onloadedmetadata = playNow;
+  }, [stream, showVideo, peer.screenOn, peer.camOn]);
 
   useEffect(() => {
-    if (audioRef.current && stream) {
-      audioRef.current.srcObject = stream;
-      audioRef.current.muted = false;
-      audioRef.current.volume = 1;
-      const p = audioRef.current.play?.();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => onAudioBlocked?.());
-      }
+    const el = audioRef.current;
+    if (!el || !stream || suppressVideo) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
     }
-  }, [stream, peer.micOn, onAudioBlocked]);
+    el.muted = false;
+    el.volume = 1;
+    const p = el.play?.();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => onAudioBlocked?.());
+    }
+  }, [stream, peer.micOn, suppressVideo, onAudioBlocked]);
 
   return (
     <div
+      onClick={onClick}
+      title={onClick ? (pinned ? 'Click to unpin' : 'Click to view larger') : undefined}
       className={`lc-tile ${isSpotlight ? 'spotlight' : ''} ${compact ? 'compact' : ''} ${
+        pinned ? 'pinned' : ''
+      } ${onClick ? 'clickable' : ''} ${
         peer.role === 'admin' || peer.effectiveRole === 'cohost' ? 'host-tile' : ''
       }`}
     >
-      <audio ref={audioRef} autoPlay playsInline />
+      {/* Mount unmuted audio only once per peer (never duplicated across spotlight & strip) */}
+      {!suppressVideo && <audio ref={audioRef} autoPlay playsInline />}
 
       {showVideo ? (
         <video
@@ -102,19 +128,27 @@ const RemoteMediaTile = ({ peer, isSpotlight = false, compact = false, onAudioBl
           webkit-playsinline="true"
           muted
           className="lc-tile-video"
-          style={{ objectFit: peer.screenOn && isSpotlight ? 'contain' : 'cover' }}
+          style={{ objectFit: peer.screenOn || isSpotlight ? 'contain' : 'cover' }}
         />
       ) : (
         <div className="lc-tile-avatar-wrap">
           <div className={`lc-tile-avatar ${compact ? 'sm' : ''}`}>
             {(peer.name || 'U').charAt(0).toUpperCase()}
           </div>
-          <div className="lc-tile-name-center">{peer.name || 'Participant'}</div>
+          {!compact && (
+            <div className="lc-tile-name-center">{peer.name || 'Participant'}</div>
+          )}
+          {suppressVideo && peer.screenOn && (
+            <div style={{ fontSize: '0.68rem', color: '#ffca28', marginTop: 4 }}>
+              Presenting
+            </div>
+          )}
         </div>
       )}
 
       <div className="lc-tile-label">
         <span>
+          {pinned && <FaThumbtack style={{ marginRight: 5, color: '#ffca28' }} />}
           {peer.screenOn && <FaDesktop style={{ marginRight: 5, color: '#ffca28' }} />}
           {peer.micOn ? (
             <FaMicrophone style={{ marginRight: 5, color: '#4ade80' }} />
@@ -152,13 +186,11 @@ const LiveClassroom = () => {
   const myPeerId = tabKeyRef.current;
   const myUserId = currentUser?.id || myPeerId;
 
-  // Local media refs
+  // Local media refs (pure native system audio — NO forced mono / distortion!)
   const localCamVideoRef = useRef(null);
   const localScreenVideoRef = useRef(null);
   const monitorAudioRef = useRef(null);
-  const audioStreamRef = useRef(null); // raw mic stream
-  const processedAudioRef = useRef(null); // noise-filtered stream sent over WebRTC
-  const audioCtxPipeRef = useRef(null);
+  const audioStreamRef = useRef(null);
   const camStreamRef = useRef(null);
   const screenStreamRef = useRef(null);
 
@@ -176,10 +208,10 @@ const LiveClassroom = () => {
   const [monitorOn, setMonitorOn] = useState(false);
   const [screenOn, setScreenOn] = useState(false);
   const [recording, setRecording] = useState(false);
-  const [audioLevel, setAudioLevel] = useState(0);
-  const [noiseCancelOn, setNoiseCancelOn] = useState(true);
   const [stageMode, setStageMode] = useState('video'); // video | whiteboard
-  const [sideTab, setSideTab] = useState('participants'); // default open to show everyone!
+  const [gridLayout, setGridLayout] = useState('auto'); // auto | 2 | 3
+  const [pinnedPeerId, setPinnedPeerId] = useState(null); // click any user tile to focus large
+  const [sideTab, setSideTab] = useState('participants');
   const [elapsed, setElapsed] = useState(() => Number(liveClass?.pausedAtElapsed) || 0);
   const [wsConnected, setWsConnected] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
@@ -193,6 +225,8 @@ const LiveClassroom = () => {
   // Permissions controlled by Host (stored in live room state & synced live!)
   const coHosts = liveClass?.coHosts || [];
   const screenAllowedIds = liveClass?.screenAllowedIds || [];
+  const bannedUserIds = liveClass?.bannedUserIds || [];
+  const isBanned = !isHost && bannedUserIds.includes(myUserId);
   const isCoHost = coHosts.includes(myUserId);
   const canShareScreen = isHost || isCoHost || screenAllowedIds.includes(myUserId);
 
@@ -251,52 +285,11 @@ const LiveClassroom = () => {
     const videoTrack =
       screenStreamRef.current?.getVideoTracks()?.[0] ||
       camStreamRef.current?.getVideoTracks()?.[0];
-    // Prefer noise-cancelled Web Audio processed track for crystal clear full-duplex speech!
-    const audioTrack =
-      processedAudioRef.current?.getAudioTracks()?.[0] ||
-      audioStreamRef.current?.getAudioTracks()?.[0];
+    // Pure native system input audio (Android, iPhone, Mac, Windows)
+    const audioTrack = audioStreamRef.current?.getAudioTracks()?.[0];
     if (videoTrack) tracks.push(videoTrack);
     if (audioTrack) tracks.push(audioTrack);
     return new MediaStream(tracks);
-  }, []);
-
-  // Build Web Audio Auto Noise Removal Pipeline (85Hz high-pass + 7.5kHz low-pass + compressor)
-  const buildNoiseFilteredStream = useCallback((rawStream) => {
-    try {
-      audioCtxPipeRef.current?.close?.();
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AudioCtx({ sampleRate: 48000 });
-      if (ctx.state === 'suspended') ctx.resume?.();
-      audioCtxPipeRef.current = ctx;
-
-      const source = ctx.createMediaStreamSource(rawStream);
-      const highpass = ctx.createBiquadFilter();
-      highpass.type = 'highpass';
-      highpass.frequency.value = 85; // removes rumble / AC hum / wind
-
-      const lowpass = ctx.createBiquadFilter();
-      lowpass.type = 'lowpass';
-      lowpass.frequency.value = 7500; // removes high-frequency hiss
-
-      const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.value = -24;
-      compressor.knee.value = 18;
-      compressor.ratio.value = 4;
-      compressor.attack.value = 0.005;
-      compressor.release.value = 0.15;
-
-      const dest = ctx.createMediaStreamDestination();
-      source.connect(highpass);
-      highpass.connect(lowpass);
-      lowpass.connect(compressor);
-      compressor.connect(dest);
-
-      processedAudioRef.current = dest.stream;
-      return dest.stream;
-    } catch {
-      processedAudioRef.current = rawStream;
-      return rawStream;
-    }
   }, []);
 
   const trackMyPresence = useCallback(
@@ -480,10 +473,18 @@ const LiveClassroom = () => {
     ch.on('presence', { event: 'join' }, syncPresence);
     ch.on('presence', { event: 'leave' }, syncPresence);
 
-    // Host moderation commands (Mute, Co-Host, Screen Permission, Pause/Resume)
+    // Host moderation commands (Mute, Co-Host, Screen Permission, Pause/Resume, Ban)
     ch.on('broadcast', { event: 'host_command' }, ({ payload }) => {
       if (!payload) return;
-      if (payload.command === 'host_left') {
+      if (payload.command === 'ban_update') {
+        updateLiveRoom(roomId, (room) => ({ ...room, bannedUserIds: payload.bannedUserIds || [] }));
+        if (payload.targetUserId === myUserId) {
+          audioStreamRef.current?.getTracks().forEach((t) => t.stop());
+          camStreamRef.current?.getTracks().forEach((t) => t.stop());
+          screenStreamRef.current?.getTracks().forEach((t) => t.stop());
+          notify('You have been removed/banned from this live class by the Host.', 'error');
+        }
+      } else if (payload.command === 'host_left') {
         if (!isHost) {
           setHostPaused(true);
           notify('Instructor paused the class. Waiting for Host to rejoin...', 'info');
@@ -639,46 +640,8 @@ const LiveClassroom = () => {
     }
   }, [monitorOn, micOn]);
 
-  // Stable Smoothed Audio Meter (updates every 220ms — NO flickering percentage!)
-  useEffect(() => {
-    if (!micOn || !audioStreamRef.current) {
-      setAudioLevel(0);
-      return;
-    }
-    const tracks = audioStreamRef.current.getAudioTracks();
-    if (!tracks.length) return;
-    let ctx;
-    let smoothed = 0;
-    let intervalId;
-    try {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === 'suspended') ctx.resume?.();
-      const src = ctx.createMediaStreamSource(audioStreamRef.current);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.85;
-      src.connect(analyser);
-      const buf = new Uint8Array(analyser.frequencyBinCount);
-      intervalId = setInterval(() => {
-        analyser.getByteFrequencyData(buf);
-        const avg = buf.reduce((s, v) => s + v, 0) / buf.length;
-        const raw = Math.min(100, Math.round((avg / 90) * 100));
-        // Gentle exponential smoothing + noise floor deadzone
-        smoothed = smoothed * 0.65 + (raw < 6 ? 0 : raw) * 0.35;
-        setAudioLevel(Math.round(smoothed));
-      }, 220);
-    } catch {
-      // ignore
-    }
-    return () => {
-      clearInterval(intervalId);
-      ctx?.close?.();
-    };
-  }, [micOn]);
-
   useEffect(() => {
     return () => {
-      audioCtxPipeRef.current?.close?.();
       audioStreamRef.current?.getTracks().forEach((t) => t.stop());
       camStreamRef.current?.getTracks().forEach((t) => t.stop());
       screenStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -735,6 +698,27 @@ const LiveClassroom = () => {
     );
   };
 
+  const hostBanParticipant = (target) => {
+    const next = Array.from(new Set([...bannedUserIds, target.userId]));
+    updateLiveRoom(liveClass.id, (r) => ({ ...r, bannedUserIds: next }));
+    supaChannelRef.current?.send({
+      type: 'broadcast',
+      event: 'host_command',
+      payload: {
+        command: 'ban_update',
+        targetUserId: target.userId,
+        bannedUserIds: next,
+      },
+    });
+    // Close their peer connection immediately
+    if (peersRef.current[target.peerId]) {
+      peersRef.current[target.peerId].close();
+      delete peersRef.current[target.peerId];
+      delete remoteStreamsRef.current[target.peerId];
+    }
+    notify(`${target.name} has been banned from this live class.`, 'info');
+  };
+
   const unlockAllAudio = () => {
     document.querySelectorAll('audio, video').forEach((el) => {
       if (el.tagName === 'AUDIO') el.muted = false;
@@ -766,7 +750,6 @@ const LiveClassroom = () => {
   const toggleMic = async () => {
     if (micOn) {
       audioStreamRef.current?.getAudioTracks().forEach((t) => { t.enabled = false; });
-      processedAudioRef.current?.getAudioTracks().forEach((t) => { t.enabled = false; });
       setMicOn(false);
       await broadcastMediaUpdate({ micOn: false });
       return;
@@ -774,27 +757,20 @@ const LiveClassroom = () => {
     try {
       if (audioStreamRef.current && audioStreamRef.current.getAudioTracks().length > 0) {
         audioStreamRef.current.getAudioTracks().forEach((t) => { t.enabled = true; });
-        processedAudioRef.current?.getAudioTracks().forEach((t) => { t.enabled = true; });
       } else {
+        // Pure native system input audio (Android, iPhone, Mac, Windows)
         const audioStream = await navigator.mediaDevices.getUserMedia({
           audio: {
-            echoCancellation: { ideal: true },
-            noiseSuppression: { ideal: true },
-            autoGainControl: { ideal: true },
-            channelCount: 1,
-            sampleRate: 48000,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
           },
         });
         audioStreamRef.current = audioStream;
-        if (noiseCancelOn) {
-          buildNoiseFilteredStream(audioStream);
-        } else {
-          processedAudioRef.current = audioStream;
-        }
       }
       setMicOn(true);
       await broadcastMediaUpdate({ micOn: true });
-      notify('Microphone ON (Auto Noise Cancellation active)', 'success');
+      notify('Microphone ON', 'success');
     } catch {
       notify('Microphone permission denied or no mic detected.', 'error');
     }
@@ -1025,7 +1001,6 @@ const LiveClassroom = () => {
         payload: { command: 'host_left', elapsed },
       });
     }
-    audioCtxPipeRef.current?.close?.();
     audioStreamRef.current?.getTracks().forEach((t) => t.stop());
     camStreamRef.current?.getTracks().forEach((t) => t.stop());
     screenStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -1046,6 +1021,24 @@ const LiveClassroom = () => {
         <h2>Live Classroom Not Found</h2>
         <button className="lms-btn lms-btn-primary" onClick={() => navigate(isHost ? '/admin' : '/student')}>
           Back to Dashboard
+        </button>
+      </div>
+    );
+  }
+
+  // Block banned students immediately
+  if (isBanned) {
+    return (
+      <div className="lc-shell" style={{ alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14, padding: 24, textAlign: 'center' }}>
+        <span className="lms-badge red" style={{ fontSize: '0.9rem', padding: '6px 16px' }}>
+          BANNED FROM CLASS
+        </span>
+        <h2>{liveClass.title}</h2>
+        <p style={{ color: 'var(--text-secondary)', maxWidth: 440 }}>
+          You have been removed/banned from this live session by the instructor. Contact the admin if you believe this was a mistake.
+        </p>
+        <button className="lms-btn lms-btn-primary" onClick={() => navigate('/student')}>
+          Back to Student Panel
         </button>
       </div>
     );
@@ -1144,7 +1137,16 @@ const LiveClassroom = () => {
   ];
 
   const screenSharerRemote = remotePeers.find((p) => p.screenOn);
-  const hasSpotlight = Boolean(screenOn || screenSharerRemote);
+  const pinnedRemote = pinnedPeerId ? remotePeers.find((p) => p.peerId === pinnedPeerId) : null;
+  const activeSpotlightPeer = screenSharerRemote || pinnedRemote || null;
+  const hasSpotlight = Boolean(screenOn || activeSpotlightPeer);
+  const spotlightIsSelf = !screenOn && pinnedPeerId === myPeerId;
+  const effectiveGridClass =
+    gridLayout === '3'
+      ? 'lc-grid cols-3'
+      : gridLayout === '2'
+      ? 'lc-grid cols-2'
+      : `lc-grid count-${Math.min(allParticipants.length, 4)}`;
 
   const raisedHands = liveClass.raisedHands || [];
   const handRaised = raisedHands.some((h) => h.userId === myUserId);
@@ -1240,10 +1242,24 @@ const LiveClassroom = () => {
             </button>
           )}
           <button className={`lms-btn lms-btn-sm ${stageMode === 'video' ? 'lms-btn-primary' : ''}`} onClick={() => setStageMode('video')}>
-            <FaVideo /> Stage
+            <FaVideo /> <span className="hide-xs">Stage</span>
+          </button>
+          <button
+            className={`lms-btn lms-btn-sm ${gridLayout === '2' ? 'lms-btn-primary' : ''}`}
+            onClick={() => { setStageMode('video'); setGridLayout(gridLayout === '2' ? 'auto' : '2'); }}
+            title="2-Column Grid"
+          >
+            <FaThLarge />
+          </button>
+          <button
+            className={`lms-btn lms-btn-sm ${gridLayout === '3' ? 'lms-btn-primary' : ''}`}
+            onClick={() => { setStageMode('video'); setGridLayout(gridLayout === '3' ? 'auto' : '3'); }}
+            title="3-Column Grid"
+          >
+            <FaTh />
           </button>
           <button className={`lms-btn lms-btn-sm ${stageMode === 'whiteboard' ? 'lms-btn-primary' : ''}`} onClick={() => setStageMode('whiteboard')}>
-            <FaChalkboard /> Whiteboard
+            <FaChalkboard /> <span className="hide-xs">Board</span>
           </button>
           {isHost && (
             <button
@@ -1289,31 +1305,37 @@ const LiveClassroom = () => {
             </div>
           ) : (
             <div className={`lc-stage-grid-container ${hasSpotlight ? 'has-spotlight' : ''}`}>
-              {/* Spotlight shared screen — big center! */}
+              {/* Spotlight shared screen OR pinned participant — ALWAYS single exclusive video element! */}
               {screenOn && (
                 <div className="lc-tile spotlight local-screen">
                   <video ref={localScreenVideoRef} autoPlay muted playsInline className="lc-tile-video" style={{ objectFit: 'contain' }} />
                   <div className="lc-tile-label"><FaDesktop style={{ marginRight: 5, color: '#ffca28' }} /> You are sharing your screen</div>
                 </div>
               )}
-              {!screenOn && screenSharerRemote && (
-                <RemoteMediaTile peer={screenSharerRemote} isSpotlight onAudioBlocked={() => setAudioBlocked(true)} />
+              {!screenOn && activeSpotlightPeer && (
+                <RemoteMediaTile
+                  peer={activeSpotlightPeer}
+                  isSpotlight
+                  pinned={pinnedPeerId === activeSpotlightPeer.peerId}
+                  onClick={pinnedPeerId === activeSpotlightPeer.peerId ? () => setPinnedPeerId(null) : undefined}
+                  onAudioBlocked={() => setAudioBlocked(true)}
+                />
               )}
 
-              {/* Filmstrip when screen sharing (Host shrinks small!) OR equal grid otherwise */}
-              <div className={hasSpotlight ? 'lc-filmstrip' : `lc-grid count-${Math.min(allParticipants.length, 4)}`}>
-                {/* Self Tile */}
-                <div className={`lc-tile ${hasSpotlight ? 'compact' : ''} ${isHost || isCoHost ? 'host-tile' : ''}`}>
-                  {camOn ? (
-                    <video ref={localCamVideoRef} autoPlay muted playsInline className="lc-tile-video" style={{ objectFit: 'cover', transform: 'scaleX(-1)' }} />
+              {/* Filmstrip when screen sharing / pinned OR responsive 2/3-column grid otherwise */}
+              <div className={hasSpotlight ? 'lc-filmstrip' : effectiveGridClass}>
+                {/* Self Tile (clickable to pin!) */}
+                <div
+                  onClick={() => setPinnedPeerId(pinnedPeerId === myPeerId ? null : myPeerId)}
+                  className={`lc-tile ${hasSpotlight ? 'compact' : ''} ${spotlightIsSelf ? 'pinned' : ''} clickable ${isHost || isCoHost ? 'host-tile' : ''}`}
+                >
+                  {camOn && !spotlightIsSelf ? (
+                    <video ref={localCamVideoRef} autoPlay muted playsInline webkit-playsinline="true" className="lc-tile-video" style={{ objectFit: 'cover', transform: 'scaleX(-1)' }} />
                   ) : (
                     <div className="lc-tile-avatar-wrap">
                       <div className={`lc-tile-avatar ${hasSpotlight ? 'sm' : ''}`}>{myName.charAt(0).toUpperCase()}</div>
-                      <div className="lc-tile-name-center">{myName} (You)</div>
-                      {micOn && !hasSpotlight && (
-                        <div className="lc-audio-meter" style={{ width: 110, marginTop: 8 }}>
-                          <div className="lc-audio-fill" style={{ width: `${audioLevel}%` }} />
-                        </div>
+                      {!hasSpotlight && (
+                        <div className="lc-tile-name-center">{myName} (You)</div>
                       )}
                     </div>
                   )}
@@ -1325,15 +1347,21 @@ const LiveClassroom = () => {
                   </div>
                 </div>
 
-                {/* All Remote Participant Tiles */}
-                {remotePeers.map((peer) => (
-                  <RemoteMediaTile
-                    key={peer.peerId}
-                    peer={peer}
-                    compact={hasSpotlight}
-                    onAudioBlocked={() => setAudioBlocked(true)}
-                  />
-                ))}
+                {/* All Remote Participant Tiles — suppressVideo if already shown in spotlight so Mobile never gets black duplicate video! */}
+                {remotePeers.map((peer) => {
+                  const isInSpotlight = !screenOn && activeSpotlightPeer?.peerId === peer.peerId;
+                  return (
+                    <RemoteMediaTile
+                      key={peer.peerId}
+                      peer={peer}
+                      compact={hasSpotlight}
+                      suppressVideo={isInSpotlight}
+                      pinned={pinnedPeerId === peer.peerId}
+                      onClick={() => setPinnedPeerId(pinnedPeerId === peer.peerId ? null : peer.peerId)}
+                      onAudioBlocked={() => setAudioBlocked(true)}
+                    />
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1343,17 +1371,6 @@ const LiveClassroom = () => {
             <button className={`lc-dock-btn ${micOn ? 'active' : ''}`} onClick={toggleMic}>
               {micOn ? <FaMicrophone /> : <FaMicrophoneSlash />}
               <span>{micOn ? 'Mic ON' : 'Mic'}</span>
-            </button>
-            <button
-              className={`lc-dock-btn ${noiseCancelOn ? 'active' : ''}`}
-              onClick={() => {
-                setNoiseCancelOn((v) => !v);
-                notify(!noiseCancelOn ? 'Auto Noise Cancellation enabled' : 'Auto Noise Cancellation disabled', 'info');
-              }}
-              title="Toggle Auto Noise Cancellation"
-            >
-              <FaVolumeUp />
-              <span>{noiseCancelOn ? 'NC ON' : 'NC OFF'}</span>
             </button>
             <button
               className={`lc-dock-btn ${monitorOn ? 'active' : ''}`}
@@ -1511,6 +1528,13 @@ const LiveClassroom = () => {
                             title="Allow or revoke Screen Share permission"
                           >
                             {hasScreenPerm ? <><FaUnlock /> Screen OK</> : <><FaLock /> Allow Screen</>}
+                          </button>
+                          <button
+                            className="lms-btn lms-btn-sm lms-btn-danger"
+                            onClick={() => hostBanParticipant(p)}
+                            title="Ban this user from the live class"
+                          >
+                            <FaBan /> Ban
                           </button>
                         </div>
                       )}
