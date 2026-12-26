@@ -48,7 +48,6 @@ const Home = () => {
       <section className="hero">
         <VideoPlayer />
         <hgroup className="hero-text">
-          <span className="badge"><FaRocket /> Semiconductor Design Agency</span>
           <h1><em>Algo Science Lab</em><br />Silicon Excellence</h1>
           <p>Leading semiconductor design agency specializing in Cadence Virtuoso, RTL to GDSII flows, and advanced IC package design.</p>
           <nav>

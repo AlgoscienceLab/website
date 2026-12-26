@@ -187,9 +187,6 @@ const CoursesCatalog = () => {
   return (
     <div className="lms-catalog-page">
       <div className="section-header" style={{ marginBottom: 42 }}>
-        <span className="lms-badge gold" style={{ marginBottom: 14 }}>
-          <FaMicrochip /> Algo Science Lab Academy
-        </span>
         <h1 className="section-title">
           VLSI & Semiconductor <span className="gold-text">Courses</span>
         </h1>
