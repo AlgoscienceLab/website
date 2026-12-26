@@ -25,7 +25,7 @@ export const createInitialLMSData = () => ({
   resources: [],
   auditLogs: [],
   settings: {
-    academyName: 'Algo Science Lab Academy',
+    academyName: 'Algo Science Lab',
     tagline: 'VLSI & Semiconductor Engineering LMS',
     currency: 'BDT',
     currencySymbol: '৳',
@@ -151,6 +151,11 @@ export const LMSProvider = ({ children }) => {
           settings: {
             ...createInitialLMSData().settings,
             ...(parsed.settings || {}),
+            academyName:
+              !parsed.settings?.academyName ||
+              parsed.settings?.academyName === 'Algo Science Lab Academy'
+                ? 'Algo Science Lab'
+                : parsed.settings.academyName,
             bkashNumber:
               parsed.settings?.bkashNumber || createInitialLMSData().settings.bkashNumber,
             certificateSignatory:
